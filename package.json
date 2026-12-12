@@ -1,0 +1,25 @@
+{
+  "name": "infra-map",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "spike": "tsx src/spike.ts",
+    "graph": "tsx src/buildGraph.ts",
+    "server": "tsx src/server.ts",
+    "build": "tsc"
+  },
+  "keywords": [],
+  "type": "module",
+  "dependencies": {
+    "dockerode": "^5.0.1",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/dockerode": "^4.0.2",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

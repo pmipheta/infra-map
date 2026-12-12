@@ -1,0 +1,22 @@
+name: demo
+
+services:
+  web:
+    image: traefik/whoami
+    environment:
+      APP_NAME: demo
+      DATABASE_URL: postgres://demo:demo@db:5432/demo
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      - db
+      - redis
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: demo
+
+  redis:
+    image: redis:7-alpine
