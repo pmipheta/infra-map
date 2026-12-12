@@ -12,14 +12,14 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy to VPS
-    runs-on: ubuntu-latest
+    name: Deploy on VPS
+    runs-on: self-hosted
     steps:
       - uses: actions/checkout@v4
 
-      - name: Package source
+      - name: Sync source
         run: |
-          tar \
+          tar -C "$GITHUB_WORKSPACE" \
             --exclude=node_modules \
             --exclude=.git \
             --exclude=web/node_modules \
@@ -28,48 +28,16 @@ jobs:
             --exclude=demo \
             --exclude=data \
             -czf /tmp/infra-map.tar.gz .
-
-      - name: Setup SSH
-        run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" | tr -d '\r' > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
-          chmod 644 ~/.ssh/known_hosts
-
-      - name: Check SSH
-        run: |
-          for attempt in 1 2 3 4 5; do
-            echo "SSH attempt $attempt"
-            if ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
-              -o ConnectTimeout=20 -o ConnectionAttempts=2 \
-              "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" "echo SSH_OK"; then
-              exit 0
-            fi
-            sleep 10
-          done
-          exit 1
+          mkdir -p "$HOME/infra-map"
+          tar -C "$HOME/infra-map" -xzf /tmp/infra-map.tar.gz
 
       - name: Deploy
         run: |
-          for attempt in 1 2 3; do
-            echo "Deploy attempt $attempt"
-            if scp -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
-              -o ConnectTimeout=20 -o ConnectionAttempts=2 \
-              /tmp/infra-map.tar.gz "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/tmp/infra-map.tar.gz" \
-              && ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
-                -o ConnectTimeout=20 -o ConnectionAttempts=2 \
-                -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
-                "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
-                "cd ~/infra-map && tar -xzf /tmp/infra-map.tar.gz && echo '${{ github.sha }}' > .deployed-sha && docker compose -f docker-compose.prod.yml up -d --build --remove-orphans"; then
-              exit 0
-            fi
-            sleep 10
-          done
-          exit 1
+          cd "$HOME/infra-map"
+          echo "$GITHUB_SHA" > .deployed-sha
+          docker compose -f docker-compose.prod.yml up -d --build --remove-orphans
 
       - name: Smoke test
         run: |
-          code=$(curl -4 --max-time 20 -s -o /dev/null -w "%{http_code}" -u "${{ secrets.BASIC_AUTH }}" https://infra.srv1971066.hstgr.cloud/api/graph)
-          echo "HTTP $code"
-          test "$code" = "200"
+          docker exec infra-map-app-1 wget -qO- http://127.0.0.1:4000/api/graph > /dev/null
+          echo "smoke ok"
