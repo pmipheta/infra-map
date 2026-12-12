@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   ReactFlow,
   Background,
@@ -9,19 +9,8 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import dagre from "dagre";
-
-type Graph = {
-  nodes: {
-    id: string;
-    label: string;
-    group: string;
-    status: string;
-    health: "healthy" | "unhealthy" | "starting" | "unknown";
-    image: string;
-  }[];
-  edges: { source: string; target: string; kind: string }[];
-  groups: { id: string; label: string }[];
-};
+import { useGraph } from "./useGraph";
+import type { Graph } from "./types";
 
 const NODE_W = 200;
 const NODE_H = 76;
@@ -88,33 +77,7 @@ function layout(graph: Graph): { nodes: Node[]; edges: Edge[] } {
 }
 
 export default function App() {
-  const [graph, setGraph] = useState<Graph | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-
-    const load = async () => {
-      try {
-        const res = await fetch("/api/graph");
-        if (!res.ok) throw new Error(await res.text());
-        const data = (await res.json()) as Graph;
-        if (alive) {
-          setGraph(data);
-          setError(null);
-        }
-      } catch (err) {
-        if (alive) setError(String(err));
-      }
-    };
-
-    load();
-    const timer = setInterval(load, 3000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, []);
+  const { graph, connected } = useGraph();
 
   const flow = useMemo(
     () => (graph ? layout(graph) : { nodes: [], edges: [] }),
@@ -137,19 +100,22 @@ export default function App() {
       >
         <strong>infra-map</strong>
         <span style={{ color: "#94a3b8", fontSize: 13 }}>
-          {graph ? `${graph.nodes.length} containers · ${graph.edges.length} edges` : "loading..."}
+          {graph
+            ? `${graph.nodes.length} containers · ${graph.edges.length} edges`
+            : "loading..."}
         </span>
-        {error && <span style={{ color: "#f87171", fontSize: 12 }}>{error}</span>}
+        <span
+          style={{
+            fontSize: 12,
+            color: connected ? "#22c55e" : "#f59e0b",
+          }}
+        >
+          {connected ? "live" : "reconnecting..."}
+        </span>
       </header>
 
       <div style={{ height: "calc(100vh - 56px)" }}>
-        <ReactFlow
-          nodes={flow.nodes}
-          edges={flow.edges}
-          fitView
-          proOptions={{ hideAttribution: true }}
-          colorMode="dark"
-        >
+        <ReactFlow nodes={flow.nodes} edges={flow.edges} fitView>
           <Background color="#1e293b" gap={24} />
           <Controls />
           <MiniMap pannable zoomable />
