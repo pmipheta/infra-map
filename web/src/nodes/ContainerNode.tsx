@@ -1,0 +1,49 @@
+import { Handle, Position, type NodeProps } from "@xyflow/react";
+import { Box, Database, Globe, Server, Zap } from "lucide-react";
+
+export type ContainerNodeData = {
+  label: string;
+  image: string;
+  status: string;
+  health: "healthy" | "unhealthy" | "starting" | "unknown";
+  group: string;
+};
+
+function iconFor(image: string) {
+  const name = image.toLowerCase();
+  if (name.includes("postgres") || name.includes("mysql")) return Database;
+  if (name.includes("redis") || name.includes("memcached")) return Zap;
+  if (name.includes("traefik") || name.includes("nginx")) return Globe;
+  if (name.includes("whoami") || name.includes("httpd")) return Server;
+  return Box;
+}
+
+export function ContainerNode({ data, selected }: NodeProps) {
+  const node = data as ContainerNodeData;
+  const Icon = iconFor(node.image);
+
+  return (
+    <div
+      className={`node-card health-${node.health}${selected ? " selected" : ""}`}
+    >
+      <Handle type="target" position={Position.Left} className="rf-handle" />
+
+      <div className="node-icon">
+        <Icon size={18} strokeWidth={2} />
+      </div>
+
+      <div className="node-body">
+        <div className="node-title">{node.label}</div>
+        <div className="node-image">{node.image}</div>
+        <div className="node-meta">
+          <span className={`status-dot ${node.health}`} />
+          <span>{node.status}</span>
+          <span className="meta-sep">·</span>
+          <span>{node.health}</span>
+        </div>
+      </div>
+
+      <Handle type="source" position={Position.Right} className="rf-handle" />
+    </div>
+  );
+}
