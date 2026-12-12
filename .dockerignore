@@ -8,3 +8,4 @@ demo
 scripts
 *.log
 .env
+data

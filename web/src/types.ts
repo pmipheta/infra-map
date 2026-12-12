@@ -25,6 +25,51 @@ export type WsMessage = {
   data: Graph;
 };
 
+export type SnapshotMeta = {
+  id: string;
+  createdAt: string;
+  nodes: number;
+  edges: number;
+};
+
+export type DiffNode = {
+  id: string;
+  label: string;
+  group: string;
+  image: string;
+  status: string;
+  health: string;
+};
+
+export type DiffEdge = {
+  source: string;
+  target: string;
+  kind: string;
+};
+
+export type GraphDiff = {
+  from: { id: string; createdAt: string };
+  to: { id: string; createdAt: string };
+  diff: {
+    nodes: {
+      added: DiffNode[];
+      removed: DiffNode[];
+      changed: {
+        id: string;
+        label: string;
+        before: DiffNode;
+        after: DiffNode;
+      }[];
+    };
+    edges: {
+      added: DiffEdge[];
+      removed: DiffEdge[];
+    };
+  };
+};
+
+export type DiffStatus = "added" | "changed";
+
 export type ContainerDetail = {
   id: string;
   name: string;

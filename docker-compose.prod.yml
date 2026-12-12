@@ -24,6 +24,8 @@ services:
       NODE_ENV: production
     depends_on:
       - socket-proxy
+    volumes:
+      - snapshots:/app/data
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.infra.rule=Host(`infra.srv1971066.hstgr.cloud`)"
@@ -35,6 +37,9 @@ services:
     networks:
       - internal
       - web
+
+volumes:
+  snapshots:
 
 networks:
   internal:

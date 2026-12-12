@@ -3,6 +3,7 @@ import type Docker from "dockerode";
 import { WebSocket, WebSocketServer } from "ws";
 import { buildGraph, type Graph } from "./graph.js";
 import { watchDockerEvents } from "./events.js";
+import { addSnapshot } from "./store.js";
 
 export type WsMessage = {
   type: "graph";
@@ -50,7 +51,9 @@ export function setupWebSocket(server: Server, docker: Docker) {
       if (refreshing) return;
       refreshing = true;
       try {
-        broadcast(await buildGraph(docker));
+        const graph = await buildGraph(docker);
+        broadcast(graph);
+        addSnapshot(graph);
       } catch (error) {
         console.error("[ws] refresh failed:", error);
       } finally {

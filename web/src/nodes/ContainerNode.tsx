@@ -7,6 +7,7 @@ export type ContainerNodeData = {
   status: string;
   health: "healthy" | "unhealthy" | "starting" | "unknown";
   group: string;
+  diff?: "added" | "changed";
 };
 
 function iconFor(image: string) {
@@ -24,9 +25,17 @@ export function ContainerNode({ data, selected }: NodeProps) {
 
   return (
     <div
-      className={`node-card health-${node.health}${selected ? " selected" : ""}`}
+      className={`node-card health-${node.health}${selected ? " selected" : ""}${
+        node.diff ? ` diff-${node.diff}` : ""
+      }`}
     >
       <Handle type="target" position={Position.Left} className="rf-handle" />
+
+      {node.diff && (
+        <span className={`diff-badge ${node.diff}`}>
+          {node.diff === "added" ? "+ new" : "~ changed"}
+        </span>
+      )}
 
       <div className="node-icon">
         <Icon size={18} strokeWidth={2} />
