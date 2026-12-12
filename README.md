@@ -17,6 +17,7 @@ Docker API → graph builder → WebSocket → React Flow
 - **Live updates** over WebSocket when containers start, stop, or die
 - **Health-aware nodes** (healthy / unhealthy / starting / unknown)
 - **Grouped topology** per Compose project
+- **Draggable nodes** with positions preserved and a reset-layout button
 - **Container detail panel** with masked environment variables, ports, and live logs
 - **CPU / memory overlay** from the Docker stats API
 - **Blast radius** — click a service to see what depends on it

@@ -257,6 +257,8 @@ flowchart TD
 - `displayGraph = viewingSnapshot?.graph ?? liveGraph`
 - Search filters nodes, edges, and groups together.
 - Layout is computed per Compose group with dagre, groups are arranged horizontally.
+- Dragged node positions are stored in a ref keyed by node ID and override the
+  computed layout until "Reset layout" is pressed.
 - Blast radius walks reverse edges from the selected node (what depends on it).
 - Ghost nodes keep removed containers on screen for 450 ms to fade out.
 

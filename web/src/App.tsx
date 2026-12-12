@@ -6,9 +6,11 @@ import {
   Controls,
   MiniMap,
   MarkerType,
+  useNodesState,
   type Edge,
   type Node,
   type NodeTypes,
+  type ReactFlowInstance,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import dagre from "dagre";
@@ -21,6 +23,7 @@ import {
   Layers,
   Moon,
   Network,
+  RotateCcw,
   Search,
   Sun,
   X,
@@ -67,6 +70,7 @@ function layout(
   diffStatus: Map<string, DiffStatus>,
   blast: BlastInfo | null,
   metrics: MetricsMap,
+  manualPositions: Map<string, Position>,
 ): { nodes: Node[]; edges: Edge[]; positions: Map<string, Position> } {
   const byGroup = new Map<string, GraphNode[]>();
   for (const n of graph.nodes) {
@@ -130,8 +134,9 @@ function layout(
     });
 
     for (const { node, x, y } of positioned) {
-      const relX = x - minX + PAD;
-      const relY = y - minY + HEADER;
+      const manual = manualPositions.get(node.id);
+      const relX = manual?.x ?? x - minX + PAD;
+      const relY = manual?.y ?? y - minY + HEADER;
       positions.set(node.id, { x: offsetX + relX, y: relY });
 
       const blastState =
@@ -227,6 +232,11 @@ export default function App() {
   const metrics = useMetrics(metricsOn);
   const displayGraph = viewing?.graph ?? graph;
 
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
+  const manualPositions = useRef<Map<string, Position>>(new Map());
+  const rfRef = useRef<ReactFlowInstance | null>(null);
+  const fittedRef = useRef(false);
+
   const prevGraphRef = useRef<Graph | null>(null);
   const positionsRef = useRef<Map<string, Position>>(new Map());
 
@@ -321,7 +331,13 @@ export default function App() {
   const flow = useMemo(
     () =>
       filtered
-        ? layout(filtered, diffStatus, blast, metrics)
+        ? layout(
+            filtered,
+            diffStatus,
+            blast,
+            metrics,
+            manualPositions.current,
+          )
         : { nodes: [], edges: [], positions: new Map<string, Position>() },
     [filtered, diffStatus, blast, metrics],
   );
@@ -387,22 +403,62 @@ export default function App() {
     };
   }, []);
 
-  const ghostNodes: Node[] = ghosts.map(({ node, position }) => ({
-    id: `ghost-${node.id}`,
-    type: "container",
-    position,
-    data: {
-      label: node.label,
-      image: node.image,
-      status: node.status,
-      health: node.health,
-      group: node.group,
-    },
-    draggable: false,
-    selectable: false,
-    className: "ghost-node",
-    zIndex: 2,
-  }));
+  const ghostNodes = useMemo<Node[]>(
+    () =>
+      ghosts.map(({ node, position }) => ({
+        id: `ghost-${node.id}`,
+        type: "container",
+        position,
+        data: {
+          label: node.label,
+          image: node.image,
+          status: node.status,
+          health: node.health,
+          group: node.group,
+        },
+        draggable: false,
+        selectable: false,
+        className: "ghost-node",
+        zIndex: 2,
+      })),
+    [ghosts],
+  );
+
+  useEffect(() => {
+    setNodes([...flow.nodes, ...ghostNodes]);
+  }, [flow.nodes, ghostNodes, setNodes]);
+
+  useEffect(() => {
+    if (fittedRef.current || nodes.length === 0 || !rfRef.current) return;
+    fittedRef.current = true;
+    const timer = setTimeout(
+      () => rfRef.current?.fitView({ padding: 0.18 }),
+      80,
+    );
+    return () => clearTimeout(timer);
+  }, [nodes.length]);
+
+  useEffect(() => {
+    if (!displayGraph) return;
+    const ids = new Set(displayGraph.nodes.map((node) => node.id));
+    for (const id of manualPositions.current.keys()) {
+      if (!ids.has(id)) manualPositions.current.delete(id);
+    }
+  }, [displayGraph]);
+
+  const resetLayout = () => {
+    manualPositions.current.clear();
+    if (!filtered) return;
+    const next = layout(
+      filtered,
+      diffStatus,
+      blast,
+      metrics,
+      manualPositions.current,
+    );
+    setNodes(next.nodes);
+    requestAnimationFrame(() => rfRef.current?.fitView({ padding: 0.18 }));
+  };
 
   const dotColor = theme === "dark" ? "#1e293b" : "#cbd5e1";
   const maskColor =
@@ -519,6 +575,14 @@ export default function App() {
 
           <button
             className="icon-button"
+            onClick={resetLayout}
+            title="Reset layout"
+          >
+            <RotateCcw size={16} />
+          </button>
+
+          <button
+            className="icon-button"
             onClick={() =>
               setTheme((current) => (current === "dark" ? "light" : "dark"))
             }
@@ -564,9 +628,23 @@ export default function App() {
         )}
 
         <ReactFlow
-          nodes={[...flow.nodes, ...ghostNodes]}
+          nodes={nodes}
           edges={flow.edges}
           nodeTypes={nodeTypes}
+          onNodesChange={onNodesChange}
+          onInit={(instance) => {
+            rfRef.current = instance;
+          }}
+          onNodeDrag={(_, node) => {
+            if (node.type === "container") {
+              manualPositions.current.set(node.id, node.position);
+            }
+          }}
+          onNodeDragStop={(_, node) => {
+            if (node.type === "container") {
+              manualPositions.current.set(node.id, node.position);
+            }
+          }}
           fitView
           fitViewOptions={{ padding: 0.18 }}
           minZoom={0.2}
