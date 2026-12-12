@@ -7,7 +7,11 @@ import { buildGraph } from "./graph.js";
 import { diffGraphs } from "./diff.js";
 import { decodeDockerLogs } from "./logs.js";
 import { collectMetrics, type ContainerMetrics } from "./metrics.js";
-import { checkAlerts, sendTestAlert } from "./alerts.js";
+import {
+  alertsConfigured,
+  checkAlerts,
+  sendTestAlert,
+} from "./alerts.js";
 import {
   addSnapshot,
   getBaselineId,
@@ -118,10 +122,12 @@ app.get("/api/metrics", async (_req, res) => {
 });
 
 app.post("/api/alerts/test", async (_req, res) => {
-  await sendTestAlert();
+  const result = await sendTestAlert();
   res.json({
-    ok: true,
-    configured: Boolean(process.env.ALERT_WEBHOOK_URL),
+    ok: result.sent,
+    configured: alertsConfigured(),
+    telegram: result.telegram,
+    webhook: result.webhook,
   });
 });
 

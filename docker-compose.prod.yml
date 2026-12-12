@@ -23,6 +23,8 @@ services:
       PORT: 4000
       NODE_ENV: production
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
     depends_on:
       - socket-proxy
     volumes:

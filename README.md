@@ -90,20 +90,42 @@ Then update `traefik.http.middlewares.infra-auth.basicauth.users` in
 
 ## Alerts
 
-Set `ALERT_WEBHOOK_URL` to a Discord/Slack-compatible webhook. The server posts
-when a container transitions to unhealthy (5 minute cooldown), and when it
-recovers.
+The server posts when a container transitions to unhealthy (5 minute
+cooldown), and when it recovers. Telegram and generic webhooks are supported.
 
-```bash
-ALERT_WEBHOOK_URL="https://discord.com/api/webhooks/..." \
-  docker compose -f docker-compose.prod.yml up -d
+### Telegram
+
+1. Create a bot with **@BotFather** and copy the token.
+2. Send any message to your new bot.
+3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy
+   `result[0].message.chat.id`.
+4. Create `.env` next to `docker-compose.prod.yml`:
+
+```env
+TELEGRAM_BOT_TOKEN=123456:ABC...
+TELEGRAM_CHAT_ID=123456789
 ```
 
-Test the webhook:
+5. Restart:
 
 ```bash
-curl -u admin:PASSWORD -X POST https://infra.example.com/api/alerts/test
+docker compose -f docker-compose.prod.yml up -d
 ```
+
+6. Send a test:
+
+```bash
+curl -u admin:PASSWORD -X POST \
+  https://infra.example.com/api/alerts/test
+```
+
+### Generic webhook (Discord / Slack)
+
+```env
+ALERT_WEBHOOK_URL=https://discord.com/api/webhooks/...
+```
+
+Both channels can be enabled at the same time.
 
 ## API
 
