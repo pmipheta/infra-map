@@ -95,7 +95,7 @@ Production uses Traefik labels for routing and TLS:
 Change the password:
 
 ```bash
-docker run --rm httpd:2.4-alpine htpasswd -nbB admin 'NEW_PASSWORD'
+docker run --rm httpd:2.4-alpine htpasswd -nbB prince 'NEW_PASSWORD'
 ```
 
 Then update `traefik.http.middlewares.infra-auth.basicauth.users` in
@@ -128,7 +128,7 @@ docker compose -f docker-compose.prod.yml up -d
 6. Send a test:
 
 ```bash
-curl -u admin:PASSWORD -X POST \
+curl -u prince:PASSWORD -X POST \
   https://infra.example.com/api/alerts/test
 ```
 
