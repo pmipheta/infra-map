@@ -39,5 +39,14 @@ jobs:
 
       - name: Smoke test
         run: |
-          docker exec infra-map-app-1 wget -qO- http://127.0.0.1:4000/api/graph > /dev/null
-          echo "smoke ok"
+          for attempt in $(seq 1 20); do
+            if docker exec infra-map-app-1 wget -qO- http://127.0.0.1:4000/api/graph > /dev/null 2>&1; then
+              echo "smoke ok"
+              exit 0
+            fi
+            echo "waiting for app ($attempt/20)"
+            sleep 2
+          done
+          echo "smoke test failed"
+          docker logs infra-map-app-1 --tail 40
+          exit 1
