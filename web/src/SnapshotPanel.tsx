@@ -8,7 +8,12 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
-import type { GraphDiff, SnapshotMeta, ViewingSnapshot } from "./types";
+import type {
+  Deployment,
+  GraphDiff,
+  SnapshotMeta,
+  ViewingSnapshot,
+} from "./types";
 
 export function SnapshotPanel({
   onClose,
@@ -20,6 +25,7 @@ export function SnapshotPanel({
   onView: (snapshot: ViewingSnapshot | null) => void;
 }) {
   const [snapshots, setSnapshots] = useState<SnapshotMeta[]>([]);
+  const [deployments, setDeployments] = useState<Deployment[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [diff, setDiff] = useState<GraphDiff | null>(null);
   const [busy, setBusy] = useState(false);
@@ -28,9 +34,14 @@ export function SnapshotPanel({
 
   const load = async () => {
     try {
-      const res = await fetch("/api/snapshots");
-      if (!res.ok) throw new Error(await res.text());
-      setSnapshots((await res.json()) as SnapshotMeta[]);
+      const [snapshotRes, deploymentRes] = await Promise.all([
+        fetch("/api/snapshots"),
+        fetch("/api/deployments"),
+      ]);
+      if (!snapshotRes.ok) throw new Error(await snapshotRes.text());
+      if (!deploymentRes.ok) throw new Error(await deploymentRes.text());
+      setSnapshots((await snapshotRes.json()) as SnapshotMeta[]);
+      setDeployments((await deploymentRes.json()) as Deployment[]);
     } catch (err) {
       setError(String(err));
     }
@@ -103,6 +114,10 @@ export function SnapshotPanel({
     setDiff(null);
     onDiffChange(null);
   };
+
+  const deployBySnapshot = new Map(
+    deployments.map((deployment) => [deployment.snapshotId, deployment]),
+  );
 
   const added = diff?.diff.nodes.added ?? [];
   const removed = diff?.diff.nodes.removed ?? [];
@@ -178,6 +193,12 @@ export function SnapshotPanel({
               <div className="snapshot-meta">
                 {snapshot.nodes} nodes · {snapshot.edges} edges
               </div>
+              {deployBySnapshot.get(snapshot.id) && (
+                <div className="deploy-badge">
+                  deploy{" "}
+                  {deployBySnapshot.get(snapshot.id)!.sha.slice(0, 7)}
+                </div>
+              )}
             </button>
             <button
               className="snapshot-view"

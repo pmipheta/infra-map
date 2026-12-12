@@ -1,9 +1,10 @@
-name: CI
+name: CI/CD
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -56,3 +57,55 @@ jobs:
           tags: infra-map:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy to VPS
+    runs-on: self-hosted
+    needs: [test, docker]
+    if: github.ref == 'refs/heads/main'
+    concurrency:
+      group: infra-map-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync source
+        run: |
+          tar -C "$GITHUB_WORKSPACE" \
+            --exclude=node_modules \
+            --exclude=.git \
+            --exclude=web/node_modules \
+            --exclude=web/dist \
+            --exclude=dist \
+            --exclude=demo \
+            --exclude=data \
+            -czf /tmp/infra-map.tar.gz .
+          mkdir -p "$HOME/infra-map"
+          tar -C "$HOME/infra-map" -xzf /tmp/infra-map.tar.gz
+
+      - name: Deploy
+        run: |
+          cd "$HOME/infra-map"
+          echo "$GITHUB_SHA" > .deployed-sha
+          docker compose -f docker-compose.prod.yml up -d --build --remove-orphans
+
+      - name: Smoke test
+        run: |
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:14000/api/graph > /dev/null; then
+              echo "smoke ok"
+              exit 0
+            fi
+            echo "waiting for app ($attempt/20)"
+            sleep 2
+          done
+          echo "smoke test failed"
+          docker logs infra-map-app-1 --tail 40
+          exit 1
+
+      - name: Record deployment
+        run: |
+          curl -fsS -X POST http://127.0.0.1:14000/api/deployments \
+            -H 'Content-Type: application/json' \
+            -d "{\"sha\":\"$GITHUB_SHA\",\"project\":\"infra-map\"}"
+          echo "deployment marker recorded"

@@ -211,6 +211,7 @@ export default function App() {
   const { graph, connected } = useGraph();
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [projectFilter, setProjectFilter] = useState("all");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [diff, setDiff] = useState<GraphDiff | null>(null);
   const [viewing, setViewing] = useState<ViewingSnapshot | null>(null);
@@ -234,11 +235,27 @@ export default function App() {
     localStorage.setItem("infra-map-theme", theme);
   }, [theme]);
 
-  const filtered = useMemo(() => {
+  const scopedGraph = useMemo(() => {
     if (!displayGraph) return null;
+    if (projectFilter === "all") return displayGraph;
+    const nodes = displayGraph.nodes.filter(
+      (node) => node.group === projectFilter,
+    );
+    const ids = new Set(nodes.map((node) => node.id));
+    return {
+      nodes,
+      edges: displayGraph.edges.filter(
+        (edge) => ids.has(edge.source) && ids.has(edge.target),
+      ),
+      groups: displayGraph.groups.filter((group) => group.id === projectFilter),
+    };
+  }, [displayGraph, projectFilter]);
+
+  const filtered = useMemo(() => {
+    if (!scopedGraph) return null;
     const q = query.trim().toLowerCase();
-    if (!q) return displayGraph;
-    const nodes = displayGraph.nodes.filter((n) =>
+    if (!q) return scopedGraph;
+    const nodes = scopedGraph.nodes.filter((n) =>
       [n.label, n.image, n.group, n.status, n.health].some((value) =>
         value.toLowerCase().includes(q),
       ),
@@ -246,14 +263,24 @@ export default function App() {
     const ids = new Set(nodes.map((n) => n.id));
     return {
       nodes,
-      edges: displayGraph.edges.filter(
+      edges: scopedGraph.edges.filter(
         (e) => ids.has(e.source) && ids.has(e.target),
       ),
-      groups: displayGraph.groups.filter((g) =>
+      groups: scopedGraph.groups.filter((g) =>
         nodes.some((n) => n.group === g.id),
       ),
     };
-  }, [displayGraph, query]);
+  }, [scopedGraph, query]);
+
+  useEffect(() => {
+    if (
+      projectFilter !== "all" &&
+      displayGraph &&
+      !displayGraph.groups.some((group) => group.id === projectFilter)
+    ) {
+      setProjectFilter("all");
+    }
+  }, [displayGraph, projectFilter]);
 
   const diffStatus = useMemo(() => {
     const map = new Map<string, DiffStatus>();
@@ -264,9 +291,9 @@ export default function App() {
   }, [diff]);
 
   const blast = useMemo<BlastInfo | null>(() => {
-    if (!selected || !displayGraph) return null;
+    if (!selected || !scopedGraph) return null;
     const reverse = new Map<string, string[]>();
-    for (const edge of displayGraph.edges) {
+    for (const edge of scopedGraph.edges) {
       const list = reverse.get(edge.target) ?? [];
       list.push(edge.source);
       reverse.set(edge.target, list);
@@ -285,11 +312,11 @@ export default function App() {
     }
 
     const labels = [...affected].map(
-      (id) => displayGraph.nodes.find((n) => n.id === id)?.label ?? id,
+      (id) => scopedGraph.nodes.find((n) => n.id === id)?.label ?? id,
     );
 
     return { origin: selected, affected, labels };
-  }, [selected, displayGraph]);
+  }, [selected, scopedGraph]);
 
   const flow = useMemo(
     () =>
@@ -381,8 +408,8 @@ export default function App() {
   const maskColor =
     theme === "dark" ? "rgba(2, 6, 23, 0.75)" : "rgba(241, 245, 249, 0.72)";
 
-  const totalNodes = displayGraph?.nodes.length ?? 0;
-  const totalEdges = displayGraph?.edges.length ?? 0;
+  const totalNodes = scopedGraph?.nodes.length ?? 0;
+  const totalEdges = scopedGraph?.edges.length ?? 0;
 
   return (
     <div className="app-shell">
@@ -416,6 +443,20 @@ export default function App() {
           )}
         </div>
 
+        <select
+          className="project-select"
+          value={projectFilter}
+          onChange={(event) => setProjectFilter(event.target.value)}
+          title="Filter by project"
+        >
+          <option value="all">all projects</option>
+          {displayGraph?.groups.map((group) => (
+            <option key={group.id} value={group.id}>
+              {group.label}
+            </option>
+          ))}
+        </select>
+
         <div className="header-stats">
           <Stat
             icon={Boxes}
@@ -442,7 +483,7 @@ export default function App() {
           <Stat
             icon={Layers}
             label="groups"
-            value={displayGraph?.groups.length ?? "—"}
+            value={scopedGraph?.groups.length ?? "—"}
           />
 
           {drift !== null && (

@@ -17,9 +17,18 @@ export type SnapshotMeta = {
   edges: number;
 };
 
+export type Deployment = {
+  id: string;
+  sha: string;
+  project: string;
+  deployedAt: string;
+  snapshotId: string;
+};
+
 const DATA_DIR = process.env.DATA_DIR ?? path.resolve(process.cwd(), "data");
 const FILE = path.join(DATA_DIR, "snapshots.json");
 const META_FILE = path.join(DATA_DIR, "meta.json");
+const DEPLOY_FILE = path.join(DATA_DIR, "deployments.json");
 const MAX_SNAPSHOTS = 100;
 const MIN_INTERVAL_MS = 5000;
 
@@ -29,6 +38,7 @@ type Meta = {
 
 let cache: Snapshot[] | null = null;
 let metaCache: Meta | null = null;
+let deploymentsCache: Deployment[] | null = null;
 
 function load(): Snapshot[] {
   if (cache) return cache;
@@ -96,6 +106,55 @@ export function setBaselineId(id: string | undefined) {
   metaCache = { ...loadMeta(), baselineId: id };
   mkdirSync(DATA_DIR, { recursive: true });
   writeFileSync(META_FILE, JSON.stringify(metaCache, null, 2), "utf8");
+}
+
+function loadDeployments(): Deployment[] {
+  if (deploymentsCache) return deploymentsCache;
+  if (!existsSync(DEPLOY_FILE)) {
+    deploymentsCache = [];
+    return deploymentsCache;
+  }
+  try {
+    deploymentsCache = JSON.parse(
+      readFileSync(DEPLOY_FILE, "utf8"),
+    ) as Deployment[];
+  } catch {
+    deploymentsCache = [];
+  }
+  return deploymentsCache;
+}
+
+function persistDeployments() {
+  mkdirSync(DATA_DIR, { recursive: true });
+  const temp = `${DEPLOY_FILE}.tmp`;
+  writeFileSync(temp, JSON.stringify(loadDeployments(), null, 2), "utf8");
+  renameSync(temp, DEPLOY_FILE);
+}
+
+export function listDeployments(): Deployment[] {
+  return [...loadDeployments()].reverse();
+}
+
+export function addDeployment(input: {
+  sha: string;
+  project: string;
+  snapshotId: string;
+}): Deployment {
+  const deployment: Deployment = {
+    id: randomUUID(),
+    sha: input.sha,
+    project: input.project,
+    deployedAt: new Date().toISOString(),
+    snapshotId: input.snapshotId,
+  };
+
+  const deployments = loadDeployments();
+  deployments.push(deployment);
+  if (deployments.length > 100) {
+    deployments.splice(0, deployments.length - 100);
+  }
+  persistDeployments();
+  return deployment;
 }
 
 export function addSnapshot(graph: Graph, force = false): Snapshot {

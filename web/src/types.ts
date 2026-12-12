@@ -78,6 +78,14 @@ export type Metrics = {
 
 export type MetricsMap = Record<string, Metrics>;
 
+export type Deployment = {
+  id: string;
+  sha: string;
+  project: string;
+  deployedAt: string;
+  snapshotId: string;
+};
+
 export type ViewingSnapshot = {
   id: string;
   createdAt: string;

@@ -13,9 +13,11 @@ import {
   sendTestAlert,
 } from "./alerts.js";
 import {
+  addDeployment,
   addSnapshot,
   getBaselineId,
   getSnapshot,
+  listDeployments,
   listSnapshots,
   setBaselineId,
 } from "./store.js";
@@ -129,6 +131,37 @@ app.post("/api/alerts/test", async (_req, res) => {
     telegram: result.telegram,
     webhook: result.webhook,
   });
+});
+
+app.get("/api/deployments", (_req, res) => {
+  res.json(listDeployments());
+});
+
+app.post("/api/deployments", async (req, res) => {
+  const sha =
+    typeof req.body?.sha === "string" ? req.body.sha.trim() : "";
+
+  if (!sha) {
+    return res.status(400).json({ error: "sha is required" });
+  }
+
+  try {
+    const project =
+      typeof req.body?.project === "string" && req.body.project.trim()
+        ? req.body.project.trim()
+        : "infra-map";
+    const graph = await buildGraph(docker);
+    const snapshot = addSnapshot(graph, true);
+    const deployment = addDeployment({
+      sha,
+      project,
+      snapshotId: snapshot.id,
+    });
+    res.status(201).json(deployment);
+  } catch (err) {
+    console.error("[deployment]", err);
+    res.status(500).json({ error: String(err) });
+  }
 });
 
 app.get("/api/snapshots", (_req, res) => {

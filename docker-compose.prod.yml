@@ -27,6 +27,8 @@ services:
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
     depends_on:
       - socket-proxy
+    ports:
+      - "127.0.0.1:14000:4000"
     volumes:
       - snapshots:/app/data
     labels:

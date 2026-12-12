@@ -173,6 +173,9 @@ sequenceDiagram
 
 - Max 100 snapshots, stored in a named volume.
 - `meta.json` stores the pinned **baseline** ID.
+- `deployments.json` stores deploy markers (`sha`, `project`, `snapshotId`).
+  The CD job posts to `/api/deployments` after a successful deploy, which
+  forces a snapshot and links it to the commit.
 - `GET /api/diff?from=X` compares snapshot X with the current graph.
 - `GET /api/drift` compares the pinned baseline with the current graph.
 
@@ -286,6 +289,8 @@ flowchart TD
 | GET | `/api/snapshots` | snapshot list |
 | POST | `/api/snapshots` | capture now |
 | GET | `/api/snapshots/:id` | full snapshot graph |
+| GET | `/api/deployments` | deployment markers |
+| POST | `/api/deployments` | record a deploy (`sha`, `project`) |
 | GET | `/api/diff?from=ID&to=ID` | graph diff |
 | POST | `/api/baseline` | pin current state or `{ id }` |
 | GET | `/api/drift` | diff vs baseline |

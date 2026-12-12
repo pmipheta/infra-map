@@ -21,8 +21,10 @@ Docker API → graph builder → WebSocket → React Flow
 - **CPU / memory overlay** from the Docker stats API
 - **Blast radius** — click a service to see what depends on it
 - **Search / filter** across services, images, groups, and status
+- **Project filter** to focus on one Compose stack
 - **Light / dark theme**
 - **Snapshot history** with time travel and diff (added / removed / changed)
+- **Deployment markers** linking snapshots to the deployed commit
 - **Drift detection** against a pinned baseline snapshot
 - **Alert webhook** when a container becomes unhealthy
 - **Read-only Docker access** through `docker-socket-proxy`
@@ -53,7 +55,9 @@ npm test          # vitest: diff, graph inference, logs, store, alerts
 npm run build     # typecheck
 ```
 
-CI runs both on every push and pull request, then builds the Docker image.
+CI runs both on every push and pull request, then builds the Docker image. On
+`main`, a deploy job runs on the VPS self-hosted runner, syncs the source,
+rebuilds the stack, smoke-tests it, and records a deployment marker.
 
 ## Run locally
 
@@ -151,6 +155,8 @@ Both channels can be enabled at the same time.
 | GET | `/api/snapshots` | Snapshot list |
 | POST | `/api/snapshots` | Capture a snapshot now |
 | GET | `/api/snapshots/:id` | Full snapshot graph |
+| GET | `/api/deployments` | Deployment markers |
+| POST | `/api/deployments` | Record a deploy (`sha`, `project`) |
 | GET | `/api/diff?from=ID&to=ID` | Diff two graphs (omit `to` for current) |
 | POST | `/api/baseline` | Pin current state (or `{ "id": "..." }`) |
 | GET | `/api/drift` | Diff against the pinned baseline |
