@@ -52,6 +52,6 @@ jobs:
 
       - name: Smoke test
         run: |
-          code=$(curl -s -o /dev/null -w "%{http_code}" -u "${{ secrets.BASIC_AUTH }}" https://infra.srv1971066.hstgr.cloud/api/graph)
+          code=$(curl -4 --max-time 20 -s -o /dev/null -w "%{http_code}" -u "${{ secrets.BASIC_AUTH }}" https://infra.srv1971066.hstgr.cloud/api/graph)
           echo "HTTP $code"
           test "$code" = "200"
