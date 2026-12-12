@@ -2,6 +2,8 @@
 
 Live infrastructure topology visualizer — discovers Docker containers, infers dependencies, and streams health updates to an interactive map.
 
+📐 **[Architecture guide with diagrams →](docs/ARCHITECTURE.md)**
+
 ```
 Docker API → graph builder → WebSocket → React Flow
 ```
