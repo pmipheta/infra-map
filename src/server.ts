@@ -5,7 +5,16 @@ import express from "express";
 import Docker from "dockerode";
 import { buildGraph } from "./graph.js";
 import { diffGraphs } from "./diff.js";
-import { addSnapshot, getSnapshot, listSnapshots } from "./store.js";
+import { decodeDockerLogs } from "./logs.js";
+import { collectMetrics, type ContainerMetrics } from "./metrics.js";
+import { checkAlerts, sendTestAlert } from "./alerts.js";
+import {
+  addSnapshot,
+  getBaselineId,
+  getSnapshot,
+  listSnapshots,
+  setBaselineId,
+} from "./store.js";
 import { setupWebSocket } from "./ws.js";
 
 const SECRET_KEY = /(PASS|SECRET|TOKEN|KEY|CREDENTIAL|AUTH)/i;
@@ -37,6 +46,7 @@ function createDocker(): Docker {
 }
 
 const app = express();
+app.use(express.json({ limit: "64kb" }));
 const docker = createDocker();
 
 app.get("/api/graph", async (_req, res) => {
@@ -69,6 +79,52 @@ app.get("/api/containers/:id", async (req, res) => {
   }
 });
 
+app.get("/api/containers/:id/logs", async (req, res) => {
+  try {
+    const tail = Math.min(
+      Math.max(Number(req.query.tail ?? 200), 1),
+      1000,
+    );
+    const buffer = (await docker.getContainer(req.params.id).logs({
+      stdout: true,
+      stderr: true,
+      tail,
+      timestamps: false,
+    })) as Buffer;
+    res.type("text/plain").send(decodeDockerLogs(buffer));
+  } catch (err) {
+    console.error("[logs]", err);
+    res.status(404).json({ error: "logs unavailable" });
+  }
+});
+
+let metricsCache: {
+  at: number;
+  data: Record<string, ContainerMetrics>;
+} | null = null;
+
+app.get("/api/metrics", async (_req, res) => {
+  try {
+    if (metricsCache && Date.now() - metricsCache.at < 2000) {
+      return res.json(metricsCache.data);
+    }
+    const data = await collectMetrics(docker);
+    metricsCache = { at: Date.now(), data };
+    res.json(data);
+  } catch (err) {
+    console.error("[metrics]", err);
+    res.status(500).json({ error: "metrics unavailable" });
+  }
+});
+
+app.post("/api/alerts/test", async (_req, res) => {
+  await sendTestAlert();
+  res.json({
+    ok: true,
+    configured: Boolean(process.env.ALERT_WEBHOOK_URL),
+  });
+});
+
 app.get("/api/snapshots", (_req, res) => {
   res.json(listSnapshots());
 });
@@ -94,6 +150,56 @@ app.post("/api/snapshots", async (_req, res) => {
       createdAt: snapshot.createdAt,
       nodes: snapshot.graph.nodes.length,
       edges: snapshot.graph.edges.length,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: String(err) });
+  }
+});
+
+app.post("/api/baseline", async (req, res) => {
+  try {
+    const requested = typeof req.body?.id === "string" ? req.body.id : null;
+
+    if (requested) {
+      const snapshot = getSnapshot(requested);
+      if (!snapshot) {
+        return res.status(404).json({ error: "snapshot not found" });
+      }
+      setBaselineId(snapshot.id);
+      return res.json({
+        id: snapshot.id,
+        createdAt: snapshot.createdAt,
+      });
+    }
+
+    const graph = await buildGraph(docker);
+    const snapshot = addSnapshot(graph, true);
+    setBaselineId(snapshot.id);
+    res.status(201).json({
+      id: snapshot.id,
+      createdAt: snapshot.createdAt,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: String(err) });
+  }
+});
+
+app.get("/api/drift", async (_req, res) => {
+  const baselineId = getBaselineId();
+  if (!baselineId) {
+    return res.status(404).json({ error: "no baseline" });
+  }
+  const baseline = getSnapshot(baselineId);
+  if (!baseline) {
+    return res.status(404).json({ error: "baseline snapshot missing" });
+  }
+  try {
+    const current = await buildGraph(docker);
+    res.json({
+      baseline: { id: baseline.id, createdAt: baseline.createdAt },
+      diff: diffGraphs(baseline.graph, current),
     });
   } catch (err) {
     console.error(err);
@@ -154,4 +260,6 @@ server.listen(port, () => {
 
 buildGraph(docker)
   .then((graph) => addSnapshot(graph, true))
+  .then(() => buildGraph(docker))
+  .then((graph) => checkAlerts(graph))
   .catch((error) => console.error("[startup] snapshot failed:", error));

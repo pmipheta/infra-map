@@ -1,16 +1,32 @@
 import { useEffect, useState } from "react";
-import { Box, Clock, Globe, X } from "lucide-react";
+import {
+  Box,
+  Clock,
+  Crosshair,
+  Globe,
+  RefreshCw,
+  ScrollText,
+  X,
+} from "lucide-react";
 import type { ContainerDetail } from "./types";
+
+type Tab = "details" | "logs";
 
 export function DetailPanel({
   id,
   onClose,
+  blast,
 }: {
   id: string;
   onClose: () => void;
+  blast?: { count: number; labels: string[] };
 }) {
   const [detail, setDetail] = useState<ContainerDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("details");
+  const [logs, setLogs] = useState<string>("");
+  const [logsError, setLogsError] = useState<string | null>(null);
+  const [loadingLogs, setLoadingLogs] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -31,6 +47,26 @@ export function DetailPanel({
       alive = false;
     };
   }, [id]);
+
+  const loadLogs = async () => {
+    setLoadingLogs(true);
+    setLogsError(null);
+    try {
+      const res = await fetch(`/api/containers/${id}/logs?tail=200`);
+      if (!res.ok) throw new Error(await res.text());
+      setLogs(await res.text());
+    } catch (err) {
+      setLogsError(String(err));
+    } finally {
+      setLoadingLogs(false);
+    }
+  };
+
+  useEffect(() => {
+    if (tab === "logs") {
+      void loadLogs();
+    }
+  }, [tab, id]);
 
   const ports = detail
     ? Object.entries(detail.ports)
@@ -60,14 +96,40 @@ export function DetailPanel({
         </button>
       </div>
 
+      <div className="tabs">
+        <button
+          className={`tab${tab === "details" ? " active" : ""}`}
+          onClick={() => setTab("details")}
+        >
+          details
+        </button>
+        <button
+          className={`tab${tab === "logs" ? " active" : ""}`}
+          onClick={() => setTab("logs")}
+        >
+          logs
+        </button>
+      </div>
+
       {error && <p className="detail-error">{error}</p>}
 
-      {detail && (
+      {tab === "details" && detail && (
         <>
           <div className="detail-badges">
             <span className={`badge ${healthClass}`}>{detail.health}</span>
             <span className="badge muted">{detail.status}</span>
           </div>
+
+          {blast && blast.count > 0 && (
+            <div className="blast-box">
+              <div className="blast-head">
+                <Crosshair size={13} />
+                blast radius: {blast.count} service
+                {blast.count === 1 ? "" : "s"}
+              </div>
+              <div className="blast-list">{blast.labels.join(", ")}</div>
+            </div>
+          )}
 
           <div className="detail-section">
             <div className="section-label">
@@ -80,7 +142,9 @@ export function DetailPanel({
             <div className="section-label">
               <Clock size={12} /> started
             </div>
-            <div className="mono">{detail.startedAt}</div>
+            <div className="mono">
+              {new Date(detail.startedAt).toLocaleString()}
+            </div>
           </div>
 
           <div className="detail-section">
@@ -134,6 +198,26 @@ export function DetailPanel({
                 ))}
             </div>
           </div>
+        </>
+      )}
+
+      {tab === "logs" && (
+        <>
+          <div className="logs-head">
+            <span className="section-label">
+              <ScrollText size={12} /> last 200 lines
+            </span>
+            <button
+              className="icon-button"
+              onClick={() => void loadLogs()}
+              disabled={loadingLogs}
+              title="Refresh logs"
+            >
+              <RefreshCw size={14} className={loadingLogs ? "spin" : ""} />
+            </button>
+          </div>
+          {logsError && <p className="detail-error">{logsError}</p>}
+          <pre className="logs-block">{logs || "loading..."}</pre>
         </>
       )}
     </aside>

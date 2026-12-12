@@ -8,6 +8,8 @@ export type ContainerNodeData = {
   health: "healthy" | "unhealthy" | "starting" | "unknown";
   group: string;
   diff?: "added" | "changed";
+  blast?: "origin" | "affected";
+  metrics?: { cpu: number; memory: number; limit: number };
 };
 
 function iconFor(image: string) {
@@ -27,7 +29,7 @@ export function ContainerNode({ data, selected }: NodeProps) {
     <div
       className={`node-card health-${node.health}${selected ? " selected" : ""}${
         node.diff ? ` diff-${node.diff}` : ""
-      }`}
+      }${node.blast ? ` blast-${node.blast}` : ""}`}
     >
       <Handle type="target" position={Position.Left} className="rf-handle" />
 
@@ -50,6 +52,19 @@ export function ContainerNode({ data, selected }: NodeProps) {
           <span className="meta-sep">·</span>
           <span>{node.health}</span>
         </div>
+
+        {node.metrics && (
+          <div className="node-metrics">
+            <span>CPU {node.metrics.cpu.toFixed(1)}%</span>
+            <span>
+              MEM{" "}
+              {node.metrics.limit > 0
+                ? Math.round((node.metrics.memory / node.metrics.limit) * 100)
+                : 0}
+              %
+            </span>
+          </div>
+        )}
       </div>
 
       <Handle type="source" position={Position.Right} className="rf-handle" />

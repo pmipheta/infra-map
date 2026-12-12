@@ -13,7 +13,14 @@ Docker API → graph builder → WebSocket → React Flow
 - **Live updates** over WebSocket when containers start, stop, or die
 - **Health-aware nodes** (healthy / unhealthy / starting / unknown)
 - **Grouped topology** per Compose project
-- **Container detail panel** with masked environment variables and ports
+- **Container detail panel** with masked environment variables, ports, and live logs
+- **CPU / memory overlay** from the Docker stats API
+- **Blast radius** — click a service to see what depends on it
+- **Search / filter** across services, images, groups, and status
+- **Light / dark theme**
+- **Snapshot history** with time travel and diff (added / removed / changed)
+- **Drift detection** against a pinned baseline snapshot
+- **Alert webhook** when a container becomes unhealthy
 - **Read-only Docker access** through `docker-socket-proxy`
 - **Basic Auth** via Traefik in production
 
@@ -80,6 +87,40 @@ docker run --rm httpd:2.4-alpine htpasswd -nbB admin 'NEW_PASSWORD'
 
 Then update `traefik.http.middlewares.infra-auth.basicauth.users` in
 `docker-compose.prod.yml` (escape `$` as `$$` for Compose).
+
+## Alerts
+
+Set `ALERT_WEBHOOK_URL` to a Discord/Slack-compatible webhook. The server posts
+when a container transitions to unhealthy (5 minute cooldown), and when it
+recovers.
+
+```bash
+ALERT_WEBHOOK_URL="https://discord.com/api/webhooks/..." \
+  docker compose -f docker-compose.prod.yml up -d
+```
+
+Test the webhook:
+
+```bash
+curl -u admin:PASSWORD -X POST https://infra.example.com/api/alerts/test
+```
+
+## API
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/graph` | Current topology |
+| GET | `/api/containers/:id` | Container details (env masked) |
+| GET | `/api/containers/:id/logs` | Last N log lines |
+| GET | `/api/metrics` | CPU / memory for running containers |
+| GET | `/api/snapshots` | Snapshot list |
+| POST | `/api/snapshots` | Capture a snapshot now |
+| GET | `/api/snapshots/:id` | Full snapshot graph |
+| GET | `/api/diff?from=ID&to=ID` | Diff two graphs (omit `to` for current) |
+| POST | `/api/baseline` | Pin current state (or `{ "id": "..." }`) |
+| GET | `/api/drift` | Diff against the pinned baseline |
+| POST | `/api/alerts/test` | Send a test alert |
+| WS | `/ws` | Live graph updates |
 
 ## Security
 

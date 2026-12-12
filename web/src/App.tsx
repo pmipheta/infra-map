@@ -13,6 +13,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import dagre from "dagre";
 import {
+  Activity,
   Boxes,
   GitBranch,
   GitCompare,
@@ -25,14 +26,23 @@ import {
   X,
 } from "lucide-react";
 import { useGraph } from "./useGraph";
+import { useMetrics } from "./useMetrics";
 import { DetailPanel } from "./DetailPanel";
 import { SnapshotPanel } from "./SnapshotPanel";
 import { ContainerNode } from "./nodes/ContainerNode";
 import { GroupNode } from "./nodes/GroupNode";
-import type { DiffStatus, Graph, GraphDiff, GraphNode } from "./types";
+import type {
+  BlastInfo,
+  DiffStatus,
+  Graph,
+  GraphDiff,
+  GraphNode,
+  MetricsMap,
+  ViewingSnapshot,
+} from "./types";
 
 const NODE_W = 210;
-const NODE_H = 84;
+const NODE_H = 96;
 const PAD = 26;
 const HEADER = 42;
 const GROUP_GAP = 70;
@@ -55,6 +65,8 @@ type Position = { x: number; y: number };
 function layout(
   graph: Graph,
   diffStatus: Map<string, DiffStatus>,
+  blast: BlastInfo | null,
+  metrics: MetricsMap,
 ): { nodes: Node[]; edges: Edge[]; positions: Map<string, Position> } {
   const byGroup = new Map<string, GraphNode[]>();
   for (const n of graph.nodes) {
@@ -121,6 +133,14 @@ function layout(
       const relX = x - minX + PAD;
       const relY = y - minY + HEADER;
       positions.set(node.id, { x: offsetX + relX, y: relY });
+
+      const blastState =
+        blast?.origin === node.id
+          ? "origin"
+          : blast?.affected.has(node.id)
+            ? "affected"
+            : undefined;
+
       children.push({
         id: node.id,
         type: "container",
@@ -134,6 +154,8 @@ function layout(
           health: node.health,
           group: node.group,
           diff: diffStatus.get(node.id),
+          blast: blastState,
+          metrics: metrics[node.id],
         },
         zIndex: 1,
       });
@@ -191,12 +213,18 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [diff, setDiff] = useState<GraphDiff | null>(null);
+  const [viewing, setViewing] = useState<ViewingSnapshot | null>(null);
+  const [metricsOn, setMetricsOn] = useState(false);
+  const [drift, setDrift] = useState<number | null>(null);
   const [ghosts, setGhosts] = useState<
     { node: GraphNode; position: Position }[]
   >([]);
   const [theme, setTheme] = useState<"dark" | "light">(() =>
     localStorage.getItem("infra-map-theme") === "light" ? "light" : "dark",
   );
+
+  const metrics = useMetrics(metricsOn);
+  const displayGraph = viewing?.graph ?? graph;
 
   const prevGraphRef = useRef<Graph | null>(null);
   const positionsRef = useRef<Map<string, Position>>(new Map());
@@ -207,10 +235,10 @@ export default function App() {
   }, [theme]);
 
   const filtered = useMemo(() => {
-    if (!graph) return null;
+    if (!displayGraph) return null;
     const q = query.trim().toLowerCase();
-    if (!q) return graph;
-    const nodes = graph.nodes.filter((n) =>
+    if (!q) return displayGraph;
+    const nodes = displayGraph.nodes.filter((n) =>
       [n.label, n.image, n.group, n.status, n.health].some((value) =>
         value.toLowerCase().includes(q),
       ),
@@ -218,12 +246,14 @@ export default function App() {
     const ids = new Set(nodes.map((n) => n.id));
     return {
       nodes,
-      edges: graph.edges.filter(
+      edges: displayGraph.edges.filter(
         (e) => ids.has(e.source) && ids.has(e.target),
       ),
-      groups: graph.groups.filter((g) => nodes.some((n) => n.group === g.id)),
+      groups: displayGraph.groups.filter((g) =>
+        nodes.some((n) => n.group === g.id),
+      ),
     };
-  }, [graph, query]);
+  }, [displayGraph, query]);
 
   const diffStatus = useMemo(() => {
     const map = new Map<string, DiffStatus>();
@@ -233,12 +263,40 @@ export default function App() {
     return map;
   }, [diff]);
 
+  const blast = useMemo<BlastInfo | null>(() => {
+    if (!selected || !displayGraph) return null;
+    const reverse = new Map<string, string[]>();
+    for (const edge of displayGraph.edges) {
+      const list = reverse.get(edge.target) ?? [];
+      list.push(edge.source);
+      reverse.set(edge.target, list);
+    }
+
+    const affected = new Set<string>();
+    const queue = [selected];
+    while (queue.length > 0) {
+      const id = queue.shift() as string;
+      for (const dependent of reverse.get(id) ?? []) {
+        if (!affected.has(dependent)) {
+          affected.add(dependent);
+          queue.push(dependent);
+        }
+      }
+    }
+
+    const labels = [...affected].map(
+      (id) => displayGraph.nodes.find((n) => n.id === id)?.label ?? id,
+    );
+
+    return { origin: selected, affected, labels };
+  }, [selected, displayGraph]);
+
   const flow = useMemo(
     () =>
       filtered
-        ? layout(filtered, diffStatus)
+        ? layout(filtered, diffStatus, blast, metrics)
         : { nodes: [], edges: [], positions: new Map<string, Position>() },
-    [filtered, diffStatus],
+    [filtered, diffStatus, blast, metrics],
   );
 
   useEffect(() => {
@@ -267,7 +325,40 @@ export default function App() {
     positionsRef.current = flow.positions;
   }, [flow]);
 
+  useEffect(() => {
+    let alive = true;
 
+    const load = async () => {
+      try {
+        const res = await fetch("/api/drift");
+        if (res.status === 404) {
+          if (alive) setDrift(null);
+          return;
+        }
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          diff: {
+            nodes: { added: unknown[]; removed: unknown[]; changed: unknown[] };
+            edges: { added: unknown[]; removed: unknown[] };
+          };
+        };
+        const count =
+          data.diff.nodes.added.length +
+          data.diff.nodes.removed.length +
+          data.diff.nodes.changed.length;
+        if (alive) setDrift(count);
+      } catch {
+        // ignore drift polling errors
+      }
+    };
+
+    void load();
+    const timer = setInterval(load, 15000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
 
   const ghostNodes: Node[] = ghosts.map(({ node, position }) => ({
     id: `ghost-${node.id}`,
@@ -289,6 +380,9 @@ export default function App() {
   const dotColor = theme === "dark" ? "#1e293b" : "#cbd5e1";
   const maskColor =
     theme === "dark" ? "rgba(2, 6, 23, 0.75)" : "rgba(241, 245, 249, 0.72)";
+
+  const totalNodes = displayGraph?.nodes.length ?? 0;
+  const totalEdges = displayGraph?.edges.length ?? 0;
 
   return (
     <div className="app-shell">
@@ -327,10 +421,10 @@ export default function App() {
             icon={Boxes}
             label="containers"
             value={
-              graph
+              displayGraph
                 ? query
-                  ? `${filtered?.nodes.length ?? 0}/${graph.nodes.length}`
-                  : graph.nodes.length
+                  ? `${filtered?.nodes.length ?? 0}/${totalNodes}`
+                  : totalNodes
                 : "—"
             }
           />
@@ -338,23 +432,41 @@ export default function App() {
             icon={GitBranch}
             label="edges"
             value={
-              graph
+              displayGraph
                 ? query
-                  ? `${filtered?.edges.length ?? 0}/${graph.edges.length}`
-                  : graph.edges.length
+                  ? `${filtered?.edges.length ?? 0}/${totalEdges}`
+                  : totalEdges
                 : "—"
             }
           />
           <Stat
             icon={Layers}
             label="groups"
-            value={graph?.groups.length ?? "—"}
+            value={displayGraph?.groups.length ?? "—"}
           />
+
+          {drift !== null && (
+            <button
+              className={`drift-pill${drift > 0 ? " warn" : ""}`}
+              onClick={() => setHistoryOpen(true)}
+              title="Drift from baseline"
+            >
+              drift {drift}
+            </button>
+          )}
 
           <span className={`live-pill ${connected ? "on" : ""}`}>
             <span className="live-dot" />
             {connected ? "live" : "reconnecting"}
           </span>
+
+          <button
+            className={`icon-button${metricsOn ? " active" : ""}`}
+            onClick={() => setMetricsOn((on) => !on)}
+            title="Toggle metrics"
+          >
+            <Activity size={16} />
+          </button>
 
           <button
             className={`icon-button${historyOpen ? " active" : ""}`}
@@ -377,12 +489,23 @@ export default function App() {
       </header>
 
       <main className="canvas-wrap">
+        {viewing && (
+          <div className="view-banner">
+            <History size={14} />
+            <span>
+              viewing {new Date(viewing.createdAt).toLocaleString()}
+            </span>
+            <button className="link-button" onClick={() => setViewing(null)}>
+              back to live
+            </button>
+          </div>
+        )}
+
         {diff && (
           <div className="diff-banner">
             <GitCompare size={14} />
             <span>
-              comparing with{" "}
-              {new Date(diff.from.createdAt).toLocaleString()}
+              comparing with {new Date(diff.from.createdAt).toLocaleString()}
             </span>
             <span className="diff-chip added">
               +{diff.diff.nodes.added.length}
@@ -437,9 +560,7 @@ export default function App() {
         </ReactFlow>
 
         {filtered && filtered.nodes.length === 0 && (
-          <div className="empty-state">
-            no services match “{query}”
-          </div>
+          <div className="empty-state">no services match “{query}”</div>
         )}
 
         <div className="legend">
@@ -469,12 +590,21 @@ export default function App() {
               setDiff(null);
             }}
             onDiffChange={setDiff}
+            onView={setViewing}
           />
         )}
       </main>
 
       {selected && (
-        <DetailPanel id={selected} onClose={() => setSelected(null)} />
+        <DetailPanel
+          id={selected}
+          onClose={() => setSelected(null)}
+          blast={
+            blast
+              ? { count: blast.affected.size, labels: blast.labels }
+              : undefined
+          }
+        />
       )}
     </div>
   );

@@ -1,19 +1,30 @@
 import { useEffect, useState } from "react";
-import { Camera, Clock, GitCompare, RefreshCw, X } from "lucide-react";
-import type { GraphDiff, SnapshotMeta } from "./types";
+import {
+  Camera,
+  Clock,
+  Eye,
+  GitCompare,
+  Pin,
+  RefreshCw,
+  X,
+} from "lucide-react";
+import type { GraphDiff, SnapshotMeta, ViewingSnapshot } from "./types";
 
 export function SnapshotPanel({
   onClose,
   onDiffChange,
+  onView,
 }: {
   onClose: () => void;
   onDiffChange: (diff: GraphDiff | null) => void;
+  onView: (snapshot: ViewingSnapshot | null) => void;
 }) {
   const [snapshots, setSnapshots] = useState<SnapshotMeta[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [diff, setDiff] = useState<GraphDiff | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [slider, setSlider] = useState(0);
 
   const load = async () => {
     try {
@@ -41,6 +52,22 @@ export function SnapshotPanel({
     }
   };
 
+  const pinBaseline = async () => {
+    setBusy(true);
+    try {
+      await fetch("/api/baseline", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      await load();
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const compare = async (id: string) => {
     setSelected(id);
     setError(null);
@@ -50,6 +77,22 @@ export function SnapshotPanel({
       const data = (await res.json()) as GraphDiff;
       setDiff(data);
       onDiffChange(data);
+    } catch (err) {
+      setError(String(err));
+    }
+  };
+
+  const view = async (meta: SnapshotMeta, index?: number) => {
+    if (index !== undefined) setSlider(index);
+    try {
+      const res = await fetch(`/api/snapshots/${meta.id}`);
+      if (!res.ok) throw new Error(await res.text());
+      const data = (await res.json()) as {
+        id: string;
+        createdAt: string;
+        graph: ViewingSnapshot["graph"];
+      };
+      onView({ id: data.id, createdAt: data.createdAt, graph: data.graph });
     } catch (err) {
       setError(String(err));
     }
@@ -77,6 +120,14 @@ export function SnapshotPanel({
         <div className="history-actions">
           <button
             className="icon-button"
+            onClick={pinBaseline}
+            disabled={busy}
+            title="Pin current as baseline"
+          >
+            <Pin size={15} />
+          </button>
+          <button
+            className="icon-button"
             onClick={capture}
             disabled={busy}
             title="Capture snapshot now"
@@ -89,25 +140,53 @@ export function SnapshotPanel({
         </div>
       </div>
 
+      {snapshots.length > 1 && (
+        <div className="time-slider">
+          <input
+            type="range"
+            min={0}
+            max={snapshots.length - 1}
+            value={Math.min(slider, snapshots.length - 1)}
+            onChange={(event) => {
+              const index = Number(event.target.value);
+              setSlider(index);
+              void view(snapshots[index], index);
+            }}
+          />
+          <div className="time-labels">
+            <span>newest</span>
+            <span>oldest</span>
+          </div>
+        </div>
+      )}
+
       {error && <p className="detail-error">{error}</p>}
 
       <div className="history-list">
         {snapshots.length === 0 && (
           <div className="muted-text">no snapshots yet — capture one</div>
         )}
-        {snapshots.map((snapshot) => (
-          <button
+        {snapshots.map((snapshot, index) => (
+          <div
             key={snapshot.id}
             className={`snapshot-item${selected === snapshot.id ? " selected" : ""}`}
-            onClick={() => compare(snapshot.id)}
           >
-            <div className="snapshot-time">
-              {new Date(snapshot.createdAt).toLocaleString()}
-            </div>
-            <div className="snapshot-meta">
-              {snapshot.nodes} nodes · {snapshot.edges} edges
-            </div>
-          </button>
+            <button className="snapshot-main" onClick={() => compare(snapshot.id)}>
+              <div className="snapshot-time">
+                {new Date(snapshot.createdAt).toLocaleString()}
+              </div>
+              <div className="snapshot-meta">
+                {snapshot.nodes} nodes · {snapshot.edges} edges
+              </div>
+            </button>
+            <button
+              className="snapshot-view"
+              title="View snapshot"
+              onClick={() => void view(snapshot, index)}
+            >
+              <Eye size={13} />
+            </button>
+          </div>
         ))}
       </div>
 
@@ -130,7 +209,11 @@ export function SnapshotPanel({
             </span>
           </div>
 
-          <DiffList title="added nodes" items={added.map((n) => n.label)} tone="added" />
+          <DiffList
+            title="added nodes"
+            items={added.map((n) => n.label)}
+            tone="added"
+          />
           <DiffList
             title="removed nodes"
             items={removed.map((n) => n.label)}

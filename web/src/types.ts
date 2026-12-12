@@ -70,6 +70,26 @@ export type GraphDiff = {
 
 export type DiffStatus = "added" | "changed";
 
+export type Metrics = {
+  cpu: number;
+  memory: number;
+  limit: number;
+};
+
+export type MetricsMap = Record<string, Metrics>;
+
+export type ViewingSnapshot = {
+  id: string;
+  createdAt: string;
+  graph: Graph;
+};
+
+export type BlastInfo = {
+  origin: string;
+  affected: Set<string>;
+  labels: string[];
+};
+
 export type ContainerDetail = {
   id: string;
   name: string;

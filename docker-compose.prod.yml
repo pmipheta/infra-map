@@ -22,6 +22,7 @@ services:
       DOCKER_HOST: tcp://socket-proxy:2375
       PORT: 4000
       NODE_ENV: production
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
     depends_on:
       - socket-proxy
     volumes:
