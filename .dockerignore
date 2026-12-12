@@ -1,0 +1,10 @@
+node_modules
+web/node_modules
+dist
+web/dist
+.git
+.gitignore
+demo
+scripts
+*.log
+.env

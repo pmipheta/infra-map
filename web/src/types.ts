@@ -24,3 +24,15 @@ export type WsMessage = {
   type: "graph";
   data: Graph;
 };
+
+export type ContainerDetail = {
+  id: string;
+  name: string;
+  image: string;
+  status: string;
+  health: string;
+  startedAt: string;
+  ports: Record<string, { HostIp?: string; HostPort?: string }[] | null>;
+  env: string[];
+  labels: Record<string, string>;
+};

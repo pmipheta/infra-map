@@ -1,0 +1,41 @@
+name: infra-map
+
+services:
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      NETWORKS: 1
+      EVENTS: 1
+      INFO: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - internal
+
+  app:
+    build: .
+    image: infra-map:latest
+    restart: unless-stopped
+    environment:
+      DOCKER_HOST: tcp://socket-proxy:2375
+      PORT: 4000
+      NODE_ENV: production
+    depends_on:
+      - socket-proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.infra.rule=Host(`infra.srv1971066.hstgr.cloud`)"
+      - "traefik.http.routers.infra.entrypoints=websecure"
+      - "traefik.http.routers.infra.tls.certresolver=letsencrypt"
+      - "traefik.http.services.infra.loadbalancer.server.port=4000"
+      - "traefik.http.routers.infra.middlewares=infra-auth@docker"
+      - "traefik.http.middlewares.infra-auth.basicauth.users=admin:$$2y$$05$$72Ujyjv7eyc8LOIwuPGGZeG5OAE31dF64lqo2aLateDt2X49feM7a"
+    networks:
+      - internal
+      - web
+
+networks:
+  internal:
+  web:
