@@ -39,16 +39,34 @@ jobs:
 
       - name: Check SSH
         run: |
-          ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 \
-            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" "echo SSH_OK"
+          for attempt in 1 2 3 4 5; do
+            echo "SSH attempt $attempt"
+            if ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
+              -o ConnectTimeout=20 -o ConnectionAttempts=2 \
+              "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" "echo SSH_OK"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
 
       - name: Deploy
         run: |
-          scp -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 \
-            /tmp/infra-map.tar.gz "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/tmp/infra-map.tar.gz"
-          ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 \
-            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
-            "cd ~/infra-map && tar -xzf /tmp/infra-map.tar.gz && echo '${{ github.sha }}' > .deployed-sha && docker compose -f docker-compose.prod.yml up -d --build --remove-orphans"
+          for attempt in 1 2 3; do
+            echo "Deploy attempt $attempt"
+            if scp -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
+              -o ConnectTimeout=20 -o ConnectionAttempts=2 \
+              /tmp/infra-map.tar.gz "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/tmp/infra-map.tar.gz" \
+              && ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
+                -o ConnectTimeout=20 -o ConnectionAttempts=2 \
+                -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+                "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
+                "cd ~/infra-map && tar -xzf /tmp/infra-map.tar.gz && echo '${{ github.sha }}' > .deployed-sha && docker compose -f docker-compose.prod.yml up -d --build --remove-orphans"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
 
       - name: Smoke test
         run: |
