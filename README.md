@@ -1,5 +1,7 @@
 # infra-map
 
+[![CI](https://github.com/pmipheta/infra-map/actions/workflows/ci.yml/badge.svg)](https://github.com/pmipheta/infra-map/actions/workflows/ci.yml)
+
 Live infrastructure topology visualizer — discovers Docker containers, infers dependencies, and streams health updates to an interactive map.
 
 📐 **[Architecture guide with diagrams →](docs/ARCHITECTURE.md)**
@@ -43,6 +45,15 @@ Docker API → graph builder → WebSocket → React Flow
                           │ React + Flow    │
                           └─────────────────┘
 ```
+
+## Tests
+
+```bash
+npm test          # vitest: diff, graph inference, logs, store, alerts
+npm run build     # typecheck
+```
+
+CI runs both on every push and pull request, then builds the Docker image.
 
 ## Run locally
 

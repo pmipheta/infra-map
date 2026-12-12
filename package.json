@@ -8,6 +8,9 @@
     "graph": "tsx src/buildGraph.ts",
     "server": "tsx src/server.ts",
     "server:dev": "tsx watch src/server.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:telegram": "tsx scripts/test-telegram.ts",
     "build": "tsc"
   },
   "keywords": [],
@@ -23,6 +26,7 @@
     "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }
