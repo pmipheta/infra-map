@@ -23,6 +23,10 @@ scrape_configs:
     static_configs:
       - targets: ["cadvisor:8080"]
 
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]
+
   - job_name: blackbox-http
     metrics_path: /probe
     params:
