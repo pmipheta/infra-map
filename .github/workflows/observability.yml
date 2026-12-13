@@ -58,6 +58,9 @@ jobs:
             password="${{ secrets.GRAFANA_ADMIN_PASSWORD }}"
           fi
           docker exec "$container" grafana cli admin reset-admin-password "$password"
+          cd "$HOME/observability"
+          docker compose restart grafana
+          sleep 5
 
       - name: Smoke test
         run: |
