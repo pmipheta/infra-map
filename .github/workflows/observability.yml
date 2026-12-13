@@ -46,6 +46,13 @@ jobs:
           cd "$HOME/observability"
           docker compose up -d --remove-orphans
 
+      - name: Reload Prometheus
+        run: |
+          if ! curl -fsS -X POST http://127.0.0.1:19090/-/reload; then
+            cd "$HOME/observability"
+            docker compose restart prometheus
+          fi
+
       - name: Ensure Grafana admin password
         run: |
           container=$(docker ps \
