@@ -7,6 +7,11 @@ on:
         description: "Optional Grafana admin password override"
         required: false
         type: string
+      test_alert:
+        description: "Send a test alert to Telegram"
+        required: false
+        type: boolean
+        default: false
   push:
     paths:
       - "observability/**"
@@ -55,7 +60,7 @@ jobs:
           source = source.replace("${TELEGRAM_CHAT_ID}", os.environ["TELEGRAM_CHAT_ID"])
           open("alertmanager/alertmanager.generated.yml", "w", encoding="utf-8").write(source)
           PY
-          chmod 600 alertmanager/alertmanager.generated.yml
+          chmod 644 alertmanager/alertmanager.generated.yml
 
       - name: Deploy
         run: |
@@ -75,6 +80,13 @@ jobs:
           docker compose ps
           docker compose logs alertmanager --tail 60
           exit 1
+
+      - name: Send test alert
+        if: ${{ inputs.test_alert }}
+        run: |
+          curl -fsS -X POST http://127.0.0.1:19093/api/v1/alerts \
+            -H 'Content-Type: application/json' \
+            -d '[{"labels":{"alertname":"InfraMapTest","severity":"warning"},"annotations":{"summary":"Test alert from infra-map observability"}}]'
 
       - name: Reload Prometheus
         run: |
