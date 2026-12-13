@@ -46,6 +46,20 @@ jobs:
           cd "$HOME/observability"
           docker compose up -d --remove-orphans
 
+      - name: Check Alertmanager
+        run: |
+          cd "$HOME/observability"
+          for attempt in $(seq 1 10); do
+            if curl -fsS http://127.0.0.1:19093/-/ready > /dev/null; then
+              echo "alertmanager ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose ps
+          docker compose logs alertmanager --tail 60
+          exit 1
+
       - name: Reload Prometheus
         run: |
           cd "$HOME/observability"
