@@ -66,6 +66,29 @@ other services. The dashboard sees all of them because it reads the Docker API.
 
 ---
 
+## 3.1 Observability stack
+
+A second Compose project (`observability`) runs alongside the app:
+
+```mermaid
+flowchart LR
+  NE[node-exporter] --> P[Prometheus]
+  CA[cAdvisor] --> P
+  BB[blackbox] --> P
+  P --> AM[Alertmanager] --> TG[Telegram]
+  P --> G[Grafana]
+  G -->|HTTPS via Traefik| U[Browser]
+```
+
+- Prometheus scrapes every 15s and keeps 15 days.
+- Alert rules: target down, probe failing, high CPU/memory/disk, certificate
+  expiring soon.
+- Grafana is public behind Traefik TLS; Prometheus and Alertmanager bind only to
+  `127.0.0.1`.
+- The `Observability` workflow deploys this stack on the self-hosted runner.
+
+---
+
 ## 4. Live update flow
 
 ```mermaid

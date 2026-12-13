@@ -1,0 +1,72 @@
+# Observability stack
+
+Prometheus + Grafana + Alertmanager for the VPS.
+
+```
+node-exporter ─┐
+cAdvisor ──────┤
+blackbox ──────┼──▶ Prometheus ──▶ Alertmanager ──▶ Telegram
+prometheus ────┘         │
+                         ▼
+                      Grafana
+```
+
+## Services
+
+| Service | Purpose | Host access |
+|---|---|---|
+| `prometheus` | metrics database + rules | `127.0.0.1:19090` |
+| `grafana` | dashboards | https://grafana.srv1971066.hstgr.cloud |
+| `alertmanager` | alert routing | `127.0.0.1:19093` |
+| `node-exporter` | VPS CPU / RAM / disk / network | `127.0.0.1:19100` |
+| `cadvisor` | per-container metrics | `127.0.0.1:18080` |
+| `blackbox` | HTTP / TLS probes | internal |
+
+## Grafana
+
+- URL: https://grafana.srv1971066.hstgr.cloud
+- User: `admin`
+- Password: `GRAFANA_ADMIN_PASSWORD` in `.env`
+- Dashboard is provisioned automatically: **Observability Overview**
+
+## Prometheus
+
+- Scrape interval: 15s
+- Retention: 15 days
+- Rules: `prometheus/alerts.yml`
+- Alerts: CPU > 85%, memory > 90%, disk > 85%, target down, probe failing,
+  certificate expiring within 14 days
+
+## Telegram alerts
+
+Alertmanager sends to Telegram using `TELEGRAM_BOT_TOKEN` and
+`TELEGRAM_CHAT_ID`. `send_resolved: true` means recovery messages are sent too.
+
+## Deploy
+
+```bash
+cd ~/observability
+docker compose up -d
+```
+
+The GitHub Actions workflow `Observability` runs on the VPS self-hosted runner
+and writes `.env` from repository secrets.
+
+## Useful commands
+
+```bash
+cd ~/observability
+docker compose ps
+docker compose logs -f prometheus
+docker compose logs -f grafana
+
+curl -s http://127.0.0.1:19090/-/ready
+curl -s http://127.0.0.1:19090/api/v1/targets
+curl -s http://127.0.0.1:13001/api/health
+```
+
+## Notes
+
+- Prometheus is not exposed publicly; use Grafana or an SSH tunnel.
+- cAdvisor runs privileged because it reads container and host cgroups.
+- Grafana sign-up is disabled.

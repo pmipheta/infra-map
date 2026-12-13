@@ -49,6 +49,15 @@ Docker API → graph builder → WebSocket → React Flow
                           └─────────────────┘
 ```
 
+## Observability
+
+A separate Prometheus + Grafana stack lives in [`observability/`](observability/README.md).
+
+- Grafana: https://grafana.srv1971066.hstgr.cloud (`admin` / secret)
+- Prometheus: internal `127.0.0.1:19090`
+- Exporters: node-exporter, cAdvisor, blackbox
+- Telegram alerts via Alertmanager
+
 ## Tests
 
 ```bash

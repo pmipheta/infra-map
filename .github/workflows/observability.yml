@@ -1,0 +1,58 @@
+name: Observability
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "observability/**"
+      - ".github/workflows/observability.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-map-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy observability stack
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync source
+        run: |
+          mkdir -p "$HOME/observability"
+          tar -C "$GITHUB_WORKSPACE/observability" -czf /tmp/observability.tar.gz .
+          tar -C "$HOME/observability" -xzf /tmp/observability.tar.gz
+
+      - name: Write environment
+        run: |
+          cat > "$HOME/observability/.env" <<EOF
+          TELEGRAM_BOT_TOKEN=${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID=${{ secrets.TELEGRAM_CHAT_ID }}
+          GRAFANA_ADMIN_PASSWORD=${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          EOF
+          chmod 600 "$HOME/observability/.env"
+
+      - name: Deploy
+        run: |
+          cd "$HOME/observability"
+          docker compose up -d --remove-orphans
+
+      - name: Smoke test
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:19090/-/ready > /dev/null \
+              && curl -fsS http://127.0.0.1:13001/api/health > /dev/null; then
+              echo "observability smoke ok"
+              exit 0
+            fi
+            echo "waiting for observability ($attempt/30)"
+            sleep 3
+          done
+          cd "$HOME/observability"
+          docker compose ps
+          docker compose logs --tail 60
+          exit 1
