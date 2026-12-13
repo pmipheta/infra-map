@@ -75,11 +75,11 @@
     {
       "id": 4,
       "type": "timeseries",
-      "title": "Top container CPU",
+      "title": "Load average",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
       "fieldConfig": {
-        "defaults": { "unit": "percent", "min": 0 },
+        "defaults": { "unit": "short", "min": 0 },
         "overrides": []
       },
       "options": {
@@ -88,8 +88,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(5, sum(rate(container_cpu_usage_seconds_total{name!=\"\"}[5m])) by (name) * 100)",
-          "legendFormat": "{{name}}"
+          "expr": "node_load1",
+          "legendFormat": "1m"
+        },
+        {
+          "refId": "B",
+          "expr": "node_load5",
+          "legendFormat": "5m"
         }
       ]
     },

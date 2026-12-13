@@ -48,10 +48,9 @@ jobs:
 
       - name: Reload Prometheus
         run: |
-          if ! curl -fsS -X POST http://127.0.0.1:19090/-/reload; then
-            cd "$HOME/observability"
-            docker compose restart prometheus
-          fi
+          cd "$HOME/observability"
+          docker compose restart prometheus
+          sleep 3
 
       - name: Ensure Grafana admin password
         run: |
