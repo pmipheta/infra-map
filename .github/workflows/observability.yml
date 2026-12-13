@@ -41,6 +41,16 @@ jobs:
           cd "$HOME/observability"
           docker compose up -d --remove-orphans
 
+      - name: Ensure Grafana admin password
+        run: |
+          container=$(docker ps \
+            --filter label=com.docker.compose.project=observability \
+            --filter label=com.docker.compose.service=grafana \
+            --format '{{.Names}}' | head -n 1)
+          echo "grafana container: $container"
+          docker exec "$container" grafana cli admin reset-admin-password \
+            "${{ secrets.GRAFANA_ADMIN_PASSWORD }}"
+
       - name: Smoke test
         run: |
           for attempt in $(seq 1 30); do
