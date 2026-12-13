@@ -2,6 +2,11 @@ name: Observability
 
 on:
   workflow_dispatch:
+    inputs:
+      grafana_password:
+        description: "Optional Grafana admin password override"
+        required: false
+        type: string
   push:
     paths:
       - "observability/**"
@@ -48,8 +53,11 @@ jobs:
             --filter label=com.docker.compose.service=grafana \
             --format '{{.Names}}' | head -n 1)
           echo "grafana container: $container"
-          docker exec "$container" grafana cli admin reset-admin-password \
-            "${{ secrets.GRAFANA_ADMIN_PASSWORD }}"
+          password="${{ inputs.grafana_password }}"
+          if [ -z "$password" ]; then
+            password="${{ secrets.GRAFANA_ADMIN_PASSWORD }}"
+          fi
+          docker exec "$container" grafana cli admin reset-admin-password "$password"
 
       - name: Smoke test
         run: |
