@@ -41,6 +41,22 @@ jobs:
           EOF
           chmod 600 "$HOME/observability/.env"
 
+      - name: Render Alertmanager config
+        run: |
+          cd "$HOME/observability"
+          set -a
+          . ./.env
+          set +a
+          python3 - <<'PY'
+          import os
+
+          source = open("alertmanager/alertmanager.yml", encoding="utf-8").read()
+          source = source.replace("${TELEGRAM_BOT_TOKEN}", os.environ["TELEGRAM_BOT_TOKEN"])
+          source = source.replace("${TELEGRAM_CHAT_ID}", os.environ["TELEGRAM_CHAT_ID"])
+          open("alertmanager/alertmanager.generated.yml", "w", encoding="utf-8").write(source)
+          PY
+          chmod 600 alertmanager/alertmanager.generated.yml
+
       - name: Deploy
         run: |
           cd "$HOME/observability"
