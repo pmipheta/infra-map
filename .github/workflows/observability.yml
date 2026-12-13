@@ -84,7 +84,7 @@ jobs:
       - name: Send test alert
         if: ${{ inputs.test_alert }}
         run: |
-          curl -fsS -X POST http://127.0.0.1:19093/api/v1/alerts \
+          curl -fsS -X POST http://127.0.0.1:19093/api/v2/alerts \
             -H 'Content-Type: application/json' \
             -d '[{"labels":{"alertname":"InfraMapTest","severity":"warning"},"annotations":{"summary":"Test alert from infra-map observability"}}]'
 
