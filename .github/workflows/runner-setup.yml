@@ -1,0 +1,68 @@
+name: Runner Setup
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: "Repo URL to register the runner for"
+        required: true
+        default: "https://github.com/pmipheta/shorten_url"
+      name:
+        description: "Runner name"
+        required: true
+        default: "vps-shorten"
+      token:
+        description: "Runner registration token (single use, expires in 1h)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: self-hosted
+    steps:
+      - name: Install and start a second runner
+        env:
+          RUNNER_TOKEN: ${{ inputs.token }}
+          RUNNER_NAME: ${{ inputs.name }}
+          RUNNER_URL: ${{ inputs.repo }}
+        run: |
+          set -euo pipefail
+
+          RUNNER_DIR="$HOME/actions-runner-shorten"
+          mkdir -p "$RUNNER_DIR"
+          cd "$RUNNER_DIR"
+
+          if [ ! -f config.sh ]; then
+            curl -fsSL -o runner.tar.gz \
+              https://github.com/actions/runner/releases/download/v2.339.0/actions-runner-linux-x64-2.339.0.tar.gz
+            tar xzf runner.tar.gz
+            rm -f runner.tar.gz
+          fi
+
+          if [ ! -f .runner ]; then
+            ./config.sh \
+              --url "$RUNNER_URL" \
+              --token "$RUNNER_TOKEN" \
+              --name "$RUNNER_NAME" \
+              --labels self-hosted,linux,x64 \
+              --unattended --replace
+          fi
+
+          if ! pgrep -f "actions-runner-shorten/run.sh" > /dev/null; then
+            setsid nohup env -u RUNNER_TRACKING_ID ./run.sh \
+              >> runner.log 2>&1 < /dev/null &
+            sleep 5
+          fi
+
+          (crontab -l 2>/dev/null | grep -v 'actions-runner-shorten/run.sh' || true
+           echo "@reboot cd $RUNNER_DIR && ./run.sh >> runner.log 2>&1") | crontab -
+
+          echo "=== crontab ==="
+          crontab -l
+          echo "=== process ==="
+          pgrep -af "actions-runner-shorten/run.sh" || true
+          echo "=== log ==="
+          tail -n 15 runner.log || true
