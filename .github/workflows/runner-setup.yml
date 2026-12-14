@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       token:
-        description: "Registration token (only needed for the first run; leave empty to just restart)"
+        description: "Runner token (single use). Leave empty to only restart the existing runner."
         required: false
         default: ""
         type: string
@@ -25,8 +25,17 @@ jobs:
           RUNNER_DIR="$HOME/actions-runner-shorten"
           cd "$RUNNER_DIR"
 
-          if [ -n "$RUNNER_TOKEN" ] && [ ! -f .runner ]; then
-            ./config.sh \
+          pkill -f "$RUNNER_DIR" || true
+          sleep 2
+
+          if [ -n "$RUNNER_TOKEN" ]; then
+            if [ -f .runner ]; then
+              ./config.sh remove --token "$RUNNER_TOKEN" || true
+            fi
+            rm -f .runner .credentials .credentials_rsaparams
+
+            # RUNNER_NAME is a reserved GitHub variable and would override --name
+            env -u RUNNER_NAME -u RUNNER_URL -u RUNNER_TOKEN ./config.sh \
               --url https://github.com/pmipheta/shorten_url \
               --token "$RUNNER_TOKEN" \
               --name vps-shorten \
@@ -34,25 +43,18 @@ jobs:
               --unattended --replace
           fi
 
-          echo "=== stopping any running instance ==="
-          pkill -f "$RUNNER_DIR" || true
-          sleep 2
-
-          echo "=== starting one clean instance ==="
           setsid nohup env -u RUNNER_TRACKING_ID -u RUNNER_NAME -u RUNNER_URL -u RUNNER_TOKEN \
             ./run.sh >> runner.log 2>&1 < /dev/null &
           sleep 8
 
-          echo "=== crontab (deduplicated) ==="
           (crontab -l 2>/dev/null | grep -v 'actions-runner-shorten' || true
            echo "@reboot cd $RUNNER_DIR && ./run.sh >> runner.log 2>&1") | crontab -
-          crontab -l
 
+          echo "=== crontab ==="
+          crontab -l
           echo "=== .runner ==="
           cat .runner
-
           echo "=== processes ==="
           pgrep -af "$RUNNER_DIR" || true
-
           echo "=== log tail ==="
           tail -n 12 runner.log || true
