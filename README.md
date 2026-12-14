@@ -4,6 +4,8 @@
 
 Live infrastructure topology visualizer — discovers Docker containers, infers dependencies, and streams health updates to an interactive map.
 
+![infra-map graph view](docs/images/graph.png)
+
 **Container image:** `ghcr.io/pmipheta/infra-map` (tag `sha-<commit>` / `latest`)
 
 📐 **[Architecture guide with diagrams →](docs/ARCHITECTURE.md)**
