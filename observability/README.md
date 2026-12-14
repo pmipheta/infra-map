@@ -25,7 +25,7 @@ prometheus ────┘         │
 | `blackbox` | HTTP / TLS probes | internal |
 | `hermes-cron-exporter` | Hermes cron job status → node-exporter textfile | internal |
 
-## Scrape targets (11)
+## Scrape targets (12)
 
 | Job | Target | Source |
 |---|---|---|
@@ -39,6 +39,7 @@ prometheus ────┘         │
 | `market-report` | `market-report:9101` | scheduler metrics |
 | `blackbox-http` | shorten `/health` | HTTP probe (200) |
 | `blackbox-http` | grafana `/api/health` | HTTP probe (200) |
+| `blackbox-http` | links `/health` | HTTP probe (200) |
 | `blackbox-basic-auth` | infra `/` | HTTP probe (401) |
 
 App containers are reached over their own compose networks (declared as external

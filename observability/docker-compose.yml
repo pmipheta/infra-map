@@ -112,6 +112,7 @@ services:
       - ./blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro
     networks:
       - monitoring
+      - links-apps
 
 volumes:
   promdata:
