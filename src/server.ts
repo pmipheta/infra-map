@@ -6,7 +6,8 @@ import Docker from "dockerode";
 import { buildGraph } from "./graph.js";
 import { diffGraphs } from "./diff.js";
 import { decodeDockerLogs } from "./logs.js";
-import { collectMetrics, type ContainerMetrics } from "./metrics.js";
+import { collectMetrics } from "./metrics.js";
+import { createMetricsCache } from "./metricsCache.js";
 import {
   alertsConfigured,
   checkAlerts,
@@ -109,47 +110,30 @@ app.get("/api/containers/:id/logs", async (req, res) => {
 
 const METRICS_TTL_MS = 10_000;
 
-let metricsCache: {
-  at: number;
-  data: Record<string, ContainerMetrics>;
-} | null = null;
-
-let metricsInflight: Promise<Record<string, ContainerMetrics>> | null = null;
-
-/** Single-flight refresh: concurrent callers share one Docker round-trip. */
-function refreshMetrics(): Promise<Record<string, ContainerMetrics>> {
-  if (metricsInflight) return metricsInflight;
-
-  metricsInflight = collectMetrics(docker)
-    .then((data) => {
-      metricsCache = { at: Date.now(), data };
-      return data;
-    })
-    .finally(() => {
-      metricsInflight = null;
-    });
-
-  return metricsInflight;
-}
+const metricsCache = createMetricsCache(() => collectMetrics(docker), {
+  ttlMs: METRICS_TTL_MS,
+});
 
 // Keep the cache warm so /api/metrics is a constant-time response.
 const metricsTimer = setInterval(() => {
-  void refreshMetrics().catch((err) => console.error("[metrics]", err));
+  void metricsCache.refresh().catch((err) => console.error("[metrics]", err));
 }, METRICS_TTL_MS);
 metricsTimer.unref();
 
 app.get("/api/metrics", async (_req, res) => {
-  if (metricsCache) {
+  const { value, stale } = metricsCache.get();
+
+  if (value) {
     // Stale-while-revalidate: answer instantly, refresh in the background.
-    if (Date.now() - metricsCache.at > METRICS_TTL_MS) {
-      void refreshMetrics().catch((err) => console.error("[metrics]", err));
+    if (stale) {
+      void metricsCache.refresh().catch((err) => console.error("[metrics]", err));
     }
 
-    return res.json(metricsCache.data);
+    return res.json(value);
   }
 
   try {
-    res.json(await refreshMetrics());
+    res.json(await metricsCache.refresh());
   } catch (err) {
     console.error("[metrics]", err);
     res.status(500).json({ error: "metrics unavailable" });
