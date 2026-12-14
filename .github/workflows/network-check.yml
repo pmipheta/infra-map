@@ -10,28 +10,22 @@ jobs:
   check:
     runs-on: self-hosted
     steps:
-      - name: Inspect network and privileges
+      - name: Inspect tailscale state
         run: |
-          echo "=== sudo ==="
-          sudo -n true 2>&1 && echo SUDO_OK || echo SUDO_NEEDS_PASSWORD
+          echo "=== tailscale version ==="
+          tailscale version 2>&1 || true
 
-          echo "=== ufw ==="
-          sudo -n ufw status verbose 2>&1 | head -25 || true
+          echo "=== tailscaled service ==="
+          systemctl is-active tailscaled 2>&1 || true
 
-          echo "=== listening ==="
-          (ss -tlnp 2>/dev/null || netstat -tlnp 2>/dev/null) | grep -E ':(22|80|443)\b' || true
+          echo "=== tailscale status ==="
+          tailscale status 2>&1 || echo "STATUS_NEEDS_ROOT_OR_NOT_LOGGED_IN"
 
-          echo "=== tailscale ==="
-          command -v tailscale || echo "tailscale missing"
+          echo "=== tailscale ip ==="
+          tailscale ip -4 2>&1 || true
 
-          echo "=== interfaces ==="
-          ip -br a 2>/dev/null || true
+          echo "=== tailscale netcheck (dns) ==="
+          tailscale status --peers=false 2>&1 | head -5 || true
 
-          echo "=== fail2ban ==="
-          sudo -n fail2ban-client status 2>&1 | head -10 || true
-
-          echo "=== sshd config (effective) ==="
-          sudo -n sshd -T 2>/dev/null | grep -E '^(port|listenaddress|passwordauthentication|permitrootlogin)' || true
-
-          echo "=== who is the runner ==="
-          id
+          echo "=== sshd runtime dirs ==="
+          ls -la /etc/ssh/sshd_config.d/ 2>&1 || true
