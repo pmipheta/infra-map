@@ -55,6 +55,27 @@ hermes_cron_job_failure_streak{cronjob="..."}
 
 Alerts: `HermesCronJobOverdue` (>1h late) and `HermesCronJobFailing`.
 
+## Hermes on-call & auto-heal
+
+Host-side scripts in `/root/.hermes/scripts/` (copies in `observability/scripts/`):
+
+- `hermes_docker_oncall.py` — read-only on-call context for firing alerts.
+  Hermes job `prince-docker-oncall` (`*/10 * * * *`, monitor mode).
+  Prints `NO_ALERTS`, `COOLDOWN`, or alert details + container inspect/logs/stats
+  + host metrics for the LLM to summarise. Never changes anything.
+- `hermes_docker_autorestart.py` — guardrailed auto-heal.
+  Hermes job `prince-docker-autorestart` (`*/2 * * * *`, no-agent).
+  Two-phase: announces a pending `start`/`restart` (~2 min), then acts only if
+  the alert is still firing and the container is still unhealthy.
+  Allowlist: `shorten-app-1`, `infra-map-app-1`, `market-report`.
+  Limits: 30 min per-container cooldown, max 3 actions/hour, skips containers
+  started within the last 3 minutes (deploys).
+  Controls: `touch /root/.hermes/docker-autorestart.disabled` (disable),
+  `touch /root/.hermes/docker-autorestart.cancel` (cancel pending action).
+  Audit log: `/root/.hermes/state/docker_autorestart.jsonl`.
+- `hermes_docker_autorestart_rollback.py` — list recent actions, or
+  `--confirm` to undo the latest start (`docker stop <container>`).
+
 ## Telegram alerts
 
 Alertmanager sends to Telegram using `TELEGRAM_BOT_TOKEN` and
