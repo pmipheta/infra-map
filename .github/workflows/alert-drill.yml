@@ -1,0 +1,106 @@
+name: Alert Drill
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Which app to break on purpose"
+        required: true
+        default: shorten
+        type: choice
+        options:
+          - shorten
+          - infra-map
+      hold_seconds:
+        description: "How long to keep it down (seconds)"
+        required: true
+        default: "150"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-map-production
+  cancel-in-progress: false
+
+jobs:
+  drill:
+    name: Break the app and verify alerting
+    runs-on: self-hosted
+    steps:
+      - name: Stop the app and wait for alerts
+        run: |
+          set -euo pipefail
+
+          case "${{ inputs.target }}" in
+            shorten)   container=shorten-app-1 ;;
+            infra-map) container=infra-map-app-1 ;;
+            *) echo "unknown target"; exit 1 ;;
+          esac
+
+          alerts() {
+            curl -fsS http://127.0.0.1:19090/api/v1/alerts
+          }
+
+          echo "=== alerts before drill ==="
+          alerts | grep -o '"alertname":"[^"]*"' | sort -u || echo "(none)"
+
+          echo "=== stopping $container ==="
+          docker stop "$container"
+
+          fired=""
+          for attempt in $(seq 1 30); do
+            sleep 10
+            if alerts | grep -q '"state":"firing"'; then
+              fired="yes"
+              echo "alert is firing after ~$((attempt * 10))s:"
+              alerts | grep -o '"alertname":"[^"]*"' | sort -u
+              break
+            fi
+            echo "  waiting for alert ($attempt/30)"
+          done
+
+          if [ -z "$fired" ]; then
+            echo "no alert fired - restarting $container anyway"
+            docker start "$container"
+            exit 1
+          fi
+
+          echo "=== holding $container down for ${{ inputs.hold_seconds }}s so Alertmanager notifies ==="
+          sleep "${{ inputs.hold_seconds }}"
+
+          echo "=== alertmanager state ==="
+          curl -fsS http://127.0.0.1:19093/api/v2/alerts \
+            | grep -o '"state":"[a-z]*"' | sort | uniq -c || true
+
+          echo "=== starting $container ==="
+          docker start "$container"
+
+          for attempt in $(seq 1 30); do
+            sleep 10
+            if ! alerts | grep -q '"state":"firing"'; then
+              echo "alerts resolved after ~$((attempt * 10))s"
+              break
+            fi
+            echo "  waiting for resolve ($attempt/30)"
+          done
+
+          echo "=== alerts after drill ==="
+          alerts | grep -o '"alertname":"[^"]*"' | sort -u || echo "(none)"
+
+      - name: Confirm the app is healthy again
+        run: |
+          set -euo pipefail
+          case "${{ inputs.target }}" in
+            shorten)   url=http://127.0.0.1:3000/health ;;
+            infra-map) url=http://127.0.0.1:14000/api/graph ;;
+          esac
+          for attempt in $(seq 1 30); do
+            if curl -fsS "$url" > /dev/null; then
+              echo "app is back up"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "app did not come back"
+          exit 1

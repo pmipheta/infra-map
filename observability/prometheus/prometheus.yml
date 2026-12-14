@@ -27,6 +27,16 @@ scrape_configs:
     static_configs:
       - targets: ["alertmanager:9093"]
 
+  - job_name: infra-map
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["infra-map-app-1:4000"]
+
+  - job_name: shorten
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["shorten-app-1:3000"]
+
   - job_name: blackbox-http
     metrics_path: /probe
     params:

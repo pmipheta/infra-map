@@ -17,6 +17,8 @@ services:
       - "127.0.0.1:19090:9090"
     networks:
       - monitoring
+      - infra-map-apps
+      - shorten-apps
 
   alertmanager:
     image: prom/alertmanager:v0.27.0
@@ -104,3 +106,11 @@ volumes:
 
 networks:
   monitoring:
+  # Reach the app containers over their own compose networks so metrics never
+  # have to be exposed publicly.
+  infra-map-apps:
+    external: true
+    name: infra-map_internal
+  shorten-apps:
+    external: true
+    name: shorten_web

@@ -28,6 +28,34 @@ groups:
           summary: "TLS certificate expiring soon"
           description: "{{ $labels.instance }} certificate expires in less than 14 days."
 
+  - name: applications
+    rules:
+      - alert: AppHighErrorRate
+        expr: |
+          sum by (job) (rate(http_requests_total{job=~"infra-map|shorten",status=~"5.."}[5m]))
+            /
+          sum by (job) (rate(http_requests_total{job=~"infra-map|shorten"}[5m]))
+            > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} is returning 5xx errors"
+          description: "More than 5% of requests for {{ $labels.job }} failed in the last 5 minutes."
+
+      - alert: AppHighLatency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, job) (rate(http_request_duration_seconds_bucket{job=~"infra-map|shorten"}[5m]))
+          ) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.job }} p95 latency is high"
+          description: "95% of requests to {{ $labels.job }} take more than 2 seconds."
+
   - name: resources
     rules:
       - alert: HighCpuUsage
