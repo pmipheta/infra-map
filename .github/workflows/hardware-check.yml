@@ -35,8 +35,8 @@ jobs:
           echo "=== cadvisor logs ==="
           docker logs observability-cadvisor-1 --tail 30 2>&1 || true
           echo "=== prometheus hwmon series ==="
-          curl -s 'http://127.0.0.1:19090/api/v1/query?query=node_hwmon_temp_celsius' | head -c 500 || true
+          curl -s 'http://100.79.85.72:19090/api/v1/query?query=node_hwmon_temp_celsius' | head -c 500 || true
           echo
           echo "=== prometheus smart/nvme series ==="
-          curl -s 'http://127.0.0.1:19090/api/v1/query?query=node_smartctl_device_temperature' | head -c 300 || true
+          curl -s 'http://100.79.85.72:19090/api/v1/query?query=node_smartctl_device_temperature' | head -c 300 || true
           echo

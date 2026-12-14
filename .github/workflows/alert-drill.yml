@@ -39,7 +39,7 @@ jobs:
           esac
 
           alerts() {
-            curl -fsS http://127.0.0.1:19090/api/v1/alerts
+            curl -fsS http://100.79.85.72:19090/api/v1/alerts
           }
 
           echo "=== alerts before drill ==="
