@@ -21,6 +21,7 @@ services:
       - infra-map-apps
       - shorten-apps
       - links-apps
+      - market-report-apps
 
   alertmanager:
     image: prom/alertmanager:v0.27.0
@@ -130,3 +131,6 @@ networks:
   links-apps:
     external: true
     name: links_default
+  market-report-apps:
+    external: true
+    name: market-report_default
