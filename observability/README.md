@@ -45,7 +45,7 @@ prometheus ────┘         │
 All four HTTP probes are expected to pass; the `infra` probe intentionally
 matches a 401 response because the app is protected by Basic Auth.
 
-![HTTP probe duration](docs/http-probes.png)
+![HTTP probe duration](docs/http-probes.jpeg)
 
 App containers are reached over their own compose networks (declared as external
 in `docker-compose.yml`), so metrics are never exposed publicly.
