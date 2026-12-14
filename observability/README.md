@@ -2,6 +2,8 @@
 
 Prometheus + Grafana + Alertmanager for the VPS.
 
+![Grafana — Observability Overview](docs/observability-overview.jpeg)
+
 ```
 node-exporter ─┐
 cAdvisor ──────┤
@@ -22,6 +24,53 @@ prometheus ────┘         │
 | `cadvisor` | per-container metrics | `127.0.0.1:18080` |
 | `blackbox` | HTTP / TLS probes | internal |
 | `hermes-cron-exporter` | Hermes cron job status → node-exporter textfile | internal |
+
+## Scrape targets (11)
+
+| Job | Target | Source |
+|---|---|---|
+| `prometheus` | `localhost:9090` | self |
+| `node` | `node-exporter:9100` | host metrics |
+| `cadvisor` | `cadvisor:8080` | container metrics |
+| `alertmanager` | `alertmanager:9093` | alerting |
+| `infra-map` | `infra-map-app-1:4000` | app `/metrics` |
+| `shorten` | `shorten-app-1:3000` | app `/metrics` |
+| `links` | `links:8080` | app `/metrics` |
+| `market-report` | `market-report:9101` | scheduler metrics |
+| `blackbox-http` | shorten `/health` | HTTP probe (200) |
+| `blackbox-http` | grafana `/api/health` | HTTP probe (200) |
+| `blackbox-basic-auth` | infra `/` | HTTP probe (401) |
+
+App containers are reached over their own compose networks (declared as external
+in `docker-compose.yml`), so metrics are never exposed publicly.
+
+## Alert rules (10)
+
+| Group | Alert | Condition |
+|---|---|---|
+| availability | `TargetDown` | `up == 0` for 2m |
+| availability | `ProbeFailing` | `probe_success == 0` for 2m |
+| availability | `CertificateExpiringSoon` | TLS expires in < 14 days |
+| applications | `AppHighErrorRate` | 5xx share > 5% for 2m |
+| applications | `AppHighLatency` | p95 > 2s for 5m (excludes `/api/metrics`) |
+| automation | `HermesCronJobOverdue` | scheduled run > 1h late |
+| automation | `HermesCronJobFailing` | last run not ok for 15m |
+| resources | `HighCpuUsage` | CPU > 85% for 5m |
+| resources | `HighMemoryUsage` | memory > 90% for 5m |
+| resources | `DiskFillingUp` | disk > 85% for 10m |
+
+## Runbook
+
+```bash
+# are targets healthy?
+curl -s http://100.79.85.72:19090/api/v1/targets | jq '.data.activeTargets[].health' | sort | uniq -c
+
+# what is firing?
+curl -s http://100.79.85.72:19090/api/v1/alerts | jq '.data.alerts[] | {name: .labels.alertname, state}'
+
+# reload after editing rules (on the host)
+cd ~/observability && docker compose restart prometheus
+```
 
 ## Grafana
 
