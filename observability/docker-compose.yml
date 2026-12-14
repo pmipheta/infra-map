@@ -20,6 +20,7 @@ services:
       - monitoring
       - infra-map-apps
       - shorten-apps
+      - links-apps
 
   alertmanager:
     image: prom/alertmanager:v0.27.0
@@ -126,3 +127,6 @@ networks:
   shorten-apps:
     external: true
     name: shorten_web
+  links-apps:
+    external: true
+    name: links_default
