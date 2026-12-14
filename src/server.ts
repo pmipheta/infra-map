@@ -22,6 +22,7 @@ import {
   setBaselineId,
 } from "./store.js";
 import { setupWebSocket } from "./ws.js";
+import { metricsHandler, metricsMiddleware } from "./observability.js";
 
 const SECRET_KEY = /(PASS|SECRET|TOKEN|KEY|CREDENTIAL|AUTH)/i;
 
@@ -53,6 +54,8 @@ function createDocker(): Docker {
 
 const app = express();
 app.use(express.json({ limit: "64kb" }));
+app.use(metricsMiddleware);
+app.get("/metrics", metricsHandler);
 const docker = createDocker();
 
 app.get("/api/graph", async (_req, res) => {

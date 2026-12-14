@@ -58,7 +58,16 @@ A separate Prometheus + Grafana stack lives in [`observability/`](observability/
 - Grafana: https://grafana.srv1971066.hstgr.cloud (`admin` / secret)
 - Prometheus: internal `127.0.0.1:19090`
 - Exporters: node-exporter, cAdvisor, blackbox
+- App metrics: `/metrics` on both apps (Prometheus scrapes them over the compose networks)
 - Telegram alerts via Alertmanager
+
+`/metrics` is deliberately excluded from the Traefik router, so it is only
+reachable inside Docker and never over the public hostname.
+
+To see alerting actually work, run the **Alert Drill** workflow with a target of
+`shorten` or `infra-map` — it stops the app, waits for the alert to fire, holds
+it long enough for Alertmanager to send the Telegram message, then brings it
+back and verifies the alert resolves.
 
 ## Tests
 

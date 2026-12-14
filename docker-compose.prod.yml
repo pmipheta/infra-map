@@ -32,7 +32,7 @@ services:
       - snapshots:/app/data
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.infra.rule=Host(`infra.srv1971066.hstgr.cloud`)"
+      - "traefik.http.routers.infra.rule=Host(`infra.srv1971066.hstgr.cloud`) && !PathPrefix(`/metrics`)"
       - "traefik.http.routers.infra.entrypoints=websecure"
       - "traefik.http.routers.infra.tls.certresolver=letsencrypt"
       - "traefik.http.services.infra.loadbalancer.server.port=4000"
