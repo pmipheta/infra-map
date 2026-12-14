@@ -1,0 +1,42 @@
+name: Hardware Check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: self-hosted
+    steps:
+      - name: Inspect host sensors and devices
+        run: |
+          echo "=== thermal ==="
+          ls -la /sys/class/thermal 2>&1 || true
+          echo "=== hwmon ==="
+          ls -la /sys/class/hwmon 2>&1 || true
+          for h in /sys/class/hwmon/hwmon*; do
+            [ -e "$h" ] || continue
+            echo "-- $h"
+            cat "$h/name" 2>/dev/null || true
+            for f in "$h"/temp*_input "$h"/fan*_input; do
+              [ -e "$f" ] && echo "$f=$(cat "$f")"
+            done
+          done
+          echo "=== devices ==="
+          ls -l /dev/ipmi* /dev/nvidia* /dev/nvme* /dev/sd* 2>&1 || true
+          echo "=== tools ==="
+          for t in sensors smartctl nvidia-smi ipmitool; do
+            command -v "$t" || echo "$t missing"
+          done
+          echo "=== disks ==="
+          lsblk -d -o NAME,MODEL,ROTA,SIZE 2>&1 || true
+          echo "=== cadvisor logs ==="
+          docker logs observability-cadvisor-1 --tail 30 2>&1 || true
+          echo "=== prometheus hwmon series ==="
+          curl -s 'http://127.0.0.1:19090/api/v1/query?query=node_hwmon_temp_celsius' | head -c 500 || true
+          echo
+          echo "=== prometheus smart/nvme series ==="
+          curl -s 'http://127.0.0.1:19090/api/v1/query?query=node_smartctl_device_temperature' | head -c 300 || true
+          echo
