@@ -42,6 +42,11 @@ prometheus ────┘         │
 | `blackbox-http` | links `/health` | HTTP probe (200) |
 | `blackbox-basic-auth` | infra `/` | HTTP probe (401) |
 
+All four HTTP probes are expected to pass; the `infra` probe intentionally
+matches a 401 response because the app is protected by Basic Auth.
+
+![HTTP probe duration](docs/http-probes.png)
+
 App containers are reached over their own compose networks (declared as external
 in `docker-compose.yml`), so metrics are never exposed publicly.
 
