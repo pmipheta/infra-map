@@ -16,7 +16,7 @@ prometheus ────┘         │
 | Service | Purpose | Host access |
 |---|---|---|
 | `prometheus` | metrics database + rules | `127.0.0.1:19090` |
-| `grafana` | dashboards | https://grafana.srv1971066.hstgr.cloud |
+| `grafana` | dashboards | `http://100.79.85.72:13001` (tailnet only) |
 | `alertmanager` | alert routing | `127.0.0.1:19093` |
 | `node-exporter` | VPS CPU / RAM / disk / network | `127.0.0.1:19100` |
 | `cadvisor` | per-container metrics | `127.0.0.1:18080` |
@@ -24,7 +24,7 @@ prometheus ────┘         │
 
 ## Grafana
 
-- URL: https://grafana.srv1971066.hstgr.cloud
+- URL: http://100.79.85.72:13001 (reachable only from devices in the tailnet)
 - User: `admin`
 - Password: `GRAFANA_ADMIN_PASSWORD` in `.env`
 - Dashboard is provisioned automatically: **Observability Overview**
