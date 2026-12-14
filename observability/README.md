@@ -25,7 +25,7 @@ prometheus ────┘         │
 ## Grafana
 
 - URL: http://100.79.85.72:13001 (reachable only from devices in the tailnet)
-- User: `admin`
+- User: `prince`
 - Password: `GRAFANA_ADMIN_PASSWORD` in `.env`
 - Dashboard is provisioned automatically: **Observability Overview**
 
