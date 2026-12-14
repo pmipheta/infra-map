@@ -1,0 +1,57 @@
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Image tag to deploy (sha-<full-sha> or latest)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: infra-map-production
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    name: Roll back infra-map
+    runs-on: self-hosted
+    steps:
+      - name: Log in to GHCR
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io \
+            -u "${{ github.actor }}" --password-stdin
+
+      - name: Roll back
+        run: |
+          cd "$HOME/infra-map"
+          if grep -q '^IMAGE_TAG=' .env; then
+            sed -i "s|^IMAGE_TAG=.*|IMAGE_TAG=${{ inputs.image_tag }}|" .env
+          else
+            echo "IMAGE_TAG=${{ inputs.image_tag }}" >> .env
+          fi
+          docker compose -f docker-compose.prod.yml pull app
+          docker compose -f docker-compose.prod.yml up -d --no-build --remove-orphans
+          echo "${{ inputs.image_tag }}" > .deployed-sha
+
+      - name: Smoke test
+        run: |
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:14000/api/graph > /dev/null; then
+              echo "rollback smoke ok"
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+
+      - name: Record deployment
+        run: |
+          curl -fsS -X POST http://127.0.0.1:14000/api/deployments \
+            -H 'Content-Type: application/json' \
+            -d "{\"sha\":\"${{ inputs.image_tag }}\",\"project\":\"infra-map\"}" \
+            || true

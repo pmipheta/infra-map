@@ -67,9 +67,11 @@ npm test          # vitest: diff, graph inference, logs, store, alerts
 npm run build     # typecheck
 ```
 
-CI runs both on every push and pull request, then builds the Docker image. On
-`main`, a deploy job runs on the VPS self-hosted runner, syncs the source,
-rebuilds the stack, smoke-tests it, and records a deployment marker.
+CI runs both on every push and pull request, then builds the Docker image and
+pushes it to GHCR as `ghcr.io/pmipheta/infra-map:sha-<commit>` (plus `latest`).
+On `main`, a deploy job runs on the VPS self-hosted runner, pulls that exact
+image tag, recreates the stack, smoke-tests it, and records a deployment marker.
+No build happens on the VPS.
 
 ## Run locally
 
@@ -98,8 +100,23 @@ docker compose -f demo/docker-compose.yml up -d
 ## Deploy
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d --build
+export IMAGE_TAG=sha-<commit>   # or latest
+docker compose -f docker-compose.prod.yml pull app
+docker compose -f docker-compose.prod.yml up -d --no-build
 ```
+
+### Rollback
+
+Every deploy is tagged with its full commit SHA in GHCR, so a bad release is
+undone by running an older tag — no rebuild, no Git revert:
+
+```bash
+export IMAGE_TAG=sha-<previous-commit>
+docker compose -f docker-compose.prod.yml pull app
+docker compose -f docker-compose.prod.yml up -d --no-build
+```
+
+Or trigger the **Rollback** workflow in Actions with the tag you want.
 
 Production uses Traefik labels for routing and TLS:
 

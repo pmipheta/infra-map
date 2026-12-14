@@ -15,8 +15,7 @@ services:
       - internal
 
   app:
-    build: .
-    image: infra-map:latest
+    image: ghcr.io/pmipheta/infra-map:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
       DOCKER_HOST: tcp://socket-proxy:2375
