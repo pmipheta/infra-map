@@ -29,25 +29,30 @@ jobs:
       - name: Roll back
         run: |
           cd "$HOME/infra-map"
+          TAG="${{ inputs.image_tag }}"
+          case "$TAG" in
+            sha-*|latest) ;;
+            *) TAG="sha-$TAG" ;;
+          esac
           if grep -q '^IMAGE_TAG=' .env; then
-            sed -i "s|^IMAGE_TAG=.*|IMAGE_TAG=${{ inputs.image_tag }}|" .env
+            sed -i "s|^IMAGE_TAG=.*|IMAGE_TAG=$TAG|" .env
           else
-            echo "IMAGE_TAG=${{ inputs.image_tag }}" >> .env
+            echo "IMAGE_TAG=$TAG" >> .env
           fi
-          for attempt in $(seq 1 18); do
+          for attempt in $(seq 1 6); do
             if docker compose -f docker-compose.prod.yml pull app; then
               echo "image pulled"
               break
             fi
-            if [ "$attempt" -eq 18 ]; then
-              echo "pull failed after 18 attempts"
+            if [ "$attempt" -eq 6 ]; then
+              echo "pull failed after 6 attempts"
               exit 1
             fi
-            echo "tag not visible yet ($attempt/18), retrying in 10s"
+            echo "pull failed ($attempt/6), retrying in 10s"
             sleep 10
           done
           docker compose -f docker-compose.prod.yml up -d --no-build --remove-orphans
-          echo "${{ inputs.image_tag }}" > .deployed-sha
+          echo "$TAG" > .deployed-sha
 
       - name: Smoke test
         run: |

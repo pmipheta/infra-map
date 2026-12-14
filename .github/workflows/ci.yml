@@ -110,26 +110,28 @@ jobs:
       - name: Set image tag
         run: |
           cd "$HOME/infra-map"
+          IMAGE_TAG="sha-$GITHUB_SHA"
           if grep -q '^IMAGE_TAG=' .env; then
-            sed -i "s|^IMAGE_TAG=.*|IMAGE_TAG=$GITHUB_SHA|" .env
+            sed -i "s|^IMAGE_TAG=.*|IMAGE_TAG=$IMAGE_TAG|" .env
           else
-            echo "IMAGE_TAG=$GITHUB_SHA" >> .env
+            echo "IMAGE_TAG=$IMAGE_TAG" >> .env
           fi
+          echo "deploying $IMAGE_TAG"
 
       - name: Deploy
         run: |
           cd "$HOME/infra-map"
           # GHCR can take a few seconds before a freshly pushed tag is readable
-          for attempt in $(seq 1 18); do
+          for attempt in $(seq 1 6); do
             if docker compose -f docker-compose.prod.yml pull app; then
               echo "image pulled"
               break
             fi
-            if [ "$attempt" -eq 18 ]; then
-              echo "pull failed after 18 attempts"
+            if [ "$attempt" -eq 6 ]; then
+              echo "pull failed after 6 attempts"
               exit 1
             fi
-            echo "tag not visible yet ($attempt/18), retrying in 10s"
+            echo "pull failed ($attempt/6), retrying in 10s"
             sleep 10
           done
           docker compose -f docker-compose.prod.yml up -d --no-build --remove-orphans
