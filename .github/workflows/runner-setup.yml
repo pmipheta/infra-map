@@ -3,17 +3,10 @@ name: Runner Setup
 on:
   workflow_dispatch:
     inputs:
-      repo:
-        description: "Repo URL to register the runner for"
-        required: true
-        default: "https://github.com/pmipheta/shorten_url"
-      name:
-        description: "Runner name"
-        required: true
-        default: "vps-shorten"
       token:
-        description: "Runner registration token (single use, expires in 1h)"
-        required: true
+        description: "Registration token (only needed for the first run; leave empty to just restart)"
+        required: false
+        default: ""
         type: string
 
 permissions:
@@ -23,46 +16,43 @@ jobs:
   setup:
     runs-on: self-hosted
     steps:
-      - name: Install and start a second runner
+      - name: Ensure a single healthy runner process
         env:
           RUNNER_TOKEN: ${{ inputs.token }}
-          RUNNER_NAME: ${{ inputs.name }}
-          RUNNER_URL: ${{ inputs.repo }}
         run: |
           set -euo pipefail
 
           RUNNER_DIR="$HOME/actions-runner-shorten"
-          mkdir -p "$RUNNER_DIR"
           cd "$RUNNER_DIR"
 
-          if [ ! -f config.sh ]; then
-            curl -fsSL -o runner.tar.gz \
-              https://github.com/actions/runner/releases/download/v2.339.0/actions-runner-linux-x64-2.339.0.tar.gz
-            tar xzf runner.tar.gz
-            rm -f runner.tar.gz
-          fi
-
-          if [ ! -f .runner ]; then
+          if [ -n "$RUNNER_TOKEN" ] && [ ! -f .runner ]; then
             ./config.sh \
-              --url "$RUNNER_URL" \
+              --url https://github.com/pmipheta/shorten_url \
               --token "$RUNNER_TOKEN" \
-              --name "$RUNNER_NAME" \
+              --name vps-shorten \
               --labels self-hosted,linux,x64 \
               --unattended --replace
           fi
 
-          if ! pgrep -f "actions-runner-shorten/run.sh" > /dev/null; then
-            setsid nohup env -u RUNNER_TRACKING_ID ./run.sh \
-              >> runner.log 2>&1 < /dev/null &
-            sleep 5
-          fi
+          echo "=== stopping any running instance ==="
+          pkill -f "$RUNNER_DIR" || true
+          sleep 2
 
-          (crontab -l 2>/dev/null | grep -v 'actions-runner-shorten/run.sh' || true
+          echo "=== starting one clean instance ==="
+          setsid nohup env -u RUNNER_TRACKING_ID -u RUNNER_NAME -u RUNNER_URL -u RUNNER_TOKEN \
+            ./run.sh >> runner.log 2>&1 < /dev/null &
+          sleep 8
+
+          echo "=== crontab (deduplicated) ==="
+          (crontab -l 2>/dev/null | grep -v 'actions-runner-shorten' || true
            echo "@reboot cd $RUNNER_DIR && ./run.sh >> runner.log 2>&1") | crontab -
-
-          echo "=== crontab ==="
           crontab -l
-          echo "=== process ==="
-          pgrep -af "actions-runner-shorten/run.sh" || true
-          echo "=== log ==="
-          tail -n 15 runner.log || true
+
+          echo "=== .runner ==="
+          cat .runner
+
+          echo "=== processes ==="
+          pgrep -af "$RUNNER_DIR" || true
+
+          echo "=== log tail ==="
+          tail -n 12 runner.log || true
