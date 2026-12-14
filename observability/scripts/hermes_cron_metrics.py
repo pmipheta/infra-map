@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import sqlite3
 import tempfile
 import time
@@ -43,8 +44,14 @@ def last_success_by_job(executions_path: str) -> dict[str, float]:
     if not os.path.exists(executions_path):
         return result
 
+    # The host mount is read-only and SQLite wants to lock the directory, so
+    # work on a throwaway copy instead of the original file.
+    tmpdir = tempfile.mkdtemp(prefix="hermes-cron-")
+    copy_path = os.path.join(tmpdir, "executions.db")
+
     try:
-        con = sqlite3.connect(f"file:{executions_path}?mode=ro", uri=True, timeout=5)
+        shutil.copy2(executions_path, copy_path)
+        con = sqlite3.connect(copy_path, timeout=5)
         try:
             rows = con.execute(
                 "select job_id, max(finished_at) from executions "
@@ -54,8 +61,10 @@ def last_success_by_job(executions_path: str) -> dict[str, float]:
                 result[job_id] = parse_ts(finished_at)
         finally:
             con.close()
-    except sqlite3.Error as exc:
+    except (OSError, sqlite3.Error) as exc:
         print(f"[hermes-cron] executions.db: {exc}", flush=True)
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
 
     return result
 

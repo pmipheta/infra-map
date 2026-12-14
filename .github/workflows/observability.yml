@@ -67,6 +67,12 @@ jobs:
           cd "$HOME/observability"
           docker compose up -d --remove-orphans
 
+      - name: Restart metrics exporters
+        run: |
+          cd "$HOME/observability"
+          # the script is bind-mounted, so restart to pick up code changes
+          docker compose restart hermes-cron-exporter || true
+
       - name: Check Alertmanager
         run: |
           cd "$HOME/observability"
