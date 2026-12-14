@@ -56,6 +56,26 @@ groups:
           summary: "{{ $labels.job }} p95 latency is high"
           description: "95% of requests to {{ $labels.job }} take more than 2 seconds."
 
+  - name: automation
+    rules:
+      - alert: HermesCronJobOverdue
+        expr: (time() - hermes_cron_job_next_run_timestamp_seconds) > 3600 and hermes_cron_job_enabled == 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Hermes cron job overdue: {{ $labels.cronjob }}"
+          description: "Scheduled run is more than 1 hour late."
+
+      - alert: HermesCronJobFailing
+        expr: hermes_cron_job_last_ok == 0 and hermes_cron_job_enabled == 1 and hermes_cron_job_last_run_timestamp_seconds > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Hermes cron job failing: {{ $labels.cronjob }}"
+          description: "The last run did not finish with status ok."
+
   - name: resources
     rules:
       - alert: HighCpuUsage

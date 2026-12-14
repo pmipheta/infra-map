@@ -355,6 +355,27 @@
           "legendFormat": "up"
         }
       ]
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Hermes cron — time since last success",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 58 },
+      "fieldConfig": {
+        "defaults": { "unit": "s", "min": 0 },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - hermes_cron_job_last_success_timestamp_seconds",
+          "legendFormat": "{{cronjob}}"
+        }
+      ]
     }
   ]
 }

@@ -60,10 +60,25 @@ services:
     pid: host
     command:
       - --path.rootfs=/host
+      - --collector.textfile.directory=/textfile
     volumes:
       - /:/host:ro,rslave
+      - /var/lib/node_exporter/textfile:/textfile:ro
     ports:
       - "127.0.0.1:19100:9100"
+    networks:
+      - monitoring
+
+  # Reads Hermes cron state from the host and writes node-exporter textfile
+  # metrics, so scheduled jobs show up in Prometheus/Grafana.
+  hermes-cron-exporter:
+    image: python:3.12-alpine
+    restart: unless-stopped
+    command: ["python3", "/app/hermes_cron_metrics.py", "--interval", "30"]
+    volumes:
+      - /root/.hermes:/hermes:ro
+      - /var/lib/node_exporter/textfile:/textfile
+      - ./scripts:/app:ro
     networks:
       - monitoring
 
