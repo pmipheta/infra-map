@@ -15,7 +15,7 @@ prometheus ────┘         │
 
 | Service | Purpose | Host access |
 |---|---|---|
-| `prometheus` | metrics database + rules | `127.0.0.1:19090` |
+| `prometheus` | metrics database + rules | `http://100.79.85.72:19090` (tailnet only) |
 | `grafana` | dashboards | `http://100.79.85.72:13001` (tailnet only) |
 | `alertmanager` | alert routing | `127.0.0.1:19093` |
 | `node-exporter` | VPS CPU / RAM / disk / network | `127.0.0.1:19100` |
@@ -60,8 +60,8 @@ docker compose ps
 docker compose logs -f prometheus
 docker compose logs -f grafana
 
-curl -s http://127.0.0.1:19090/-/ready
-curl -s http://127.0.0.1:19090/api/v1/targets
+curl -s http://100.79.85.72:19090/-/ready
+curl -s http://100.79.85.72:19090/api/v1/targets
 curl -s http://127.0.0.1:13001/api/health
 ```
 

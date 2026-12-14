@@ -14,7 +14,8 @@ services:
       - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - promdata:/prometheus
     ports:
-      - "127.0.0.1:19090:9090"
+      # bound to the tailnet interface so the UI is reachable from tailnet devices only
+      - "100.79.85.72:19090:9090"
     networks:
       - monitoring
       - infra-map-apps

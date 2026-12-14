@@ -56,7 +56,7 @@ Docker API → graph builder → WebSocket → React Flow
 A separate Prometheus + Grafana stack lives in [`observability/`](observability/README.md).
 
 - Grafana: http://100.79.85.72:13001 (Tailscale only — not on the public internet)
-- Prometheus: internal `127.0.0.1:19090`
+- Prometheus: http://100.79.85.72:19090 (Tailscale only)
 - Exporters: node-exporter, cAdvisor, blackbox
 - App metrics: `/metrics` on both apps (Prometheus scrapes them over the compose networks)
 - Telegram alerts via Alertmanager
