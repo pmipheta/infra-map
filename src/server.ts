@@ -107,19 +107,49 @@ app.get("/api/containers/:id/logs", async (req, res) => {
   }
 });
 
+const METRICS_TTL_MS = 10_000;
+
 let metricsCache: {
   at: number;
   data: Record<string, ContainerMetrics>;
 } | null = null;
 
+let metricsInflight: Promise<Record<string, ContainerMetrics>> | null = null;
+
+/** Single-flight refresh: concurrent callers share one Docker round-trip. */
+function refreshMetrics(): Promise<Record<string, ContainerMetrics>> {
+  if (metricsInflight) return metricsInflight;
+
+  metricsInflight = collectMetrics(docker)
+    .then((data) => {
+      metricsCache = { at: Date.now(), data };
+      return data;
+    })
+    .finally(() => {
+      metricsInflight = null;
+    });
+
+  return metricsInflight;
+}
+
+// Keep the cache warm so /api/metrics is a constant-time response.
+const metricsTimer = setInterval(() => {
+  void refreshMetrics().catch((err) => console.error("[metrics]", err));
+}, METRICS_TTL_MS);
+metricsTimer.unref();
+
 app.get("/api/metrics", async (_req, res) => {
-  try {
-    if (metricsCache && Date.now() - metricsCache.at < 2000) {
-      return res.json(metricsCache.data);
+  if (metricsCache) {
+    // Stale-while-revalidate: answer instantly, refresh in the background.
+    if (Date.now() - metricsCache.at > METRICS_TTL_MS) {
+      void refreshMetrics().catch((err) => console.error("[metrics]", err));
     }
-    const data = await collectMetrics(docker);
-    metricsCache = { at: Date.now(), data };
-    res.json(data);
+
+    return res.json(metricsCache.data);
+  }
+
+  try {
+    res.json(await refreshMetrics());
   } catch (err) {
     console.error("[metrics]", err);
     res.status(500).json({ error: "metrics unavailable" });
