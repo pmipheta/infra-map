@@ -77,14 +77,14 @@ flowchart LR
   BB[blackbox] --> P
   P --> AM[Alertmanager] --> TG[Telegram]
   P --> G[Grafana]
-  G -->|HTTPS via Traefik| U[Browser]
+  G -->|HTTP on tailnet| U[Browser]
 ```
 
 - Prometheus scrapes every 15s and keeps 15 days.
 - Alert rules: target down, probe failing, high CPU/memory/disk, certificate
   expiring soon.
-- Grafana is public behind Traefik TLS; Prometheus and Alertmanager bind only to
-  `127.0.0.1`.
+- Grafana and Prometheus bind only to the tailnet address `100.79.85.72`;
+  Alertmanager binds only to `127.0.0.1`. Grafana is not routed through Traefik.
 - The `Observability` workflow deploys this stack on the self-hosted runner.
 
 ---
@@ -115,7 +115,9 @@ Key points:
 
 - **Debounce 300 ms** — Docker emits several events per action.
 - **Full graph broadcast** — simple and correct for tens of containers.
-- **Snapshots** — deduplicated by SHA-1; at most one every 5 seconds.
+- **Snapshots** — event-driven snapshots are deduplicated by SHA-1 at most once
+  every 5 seconds; manual captures, baseline pins, deployment markers, and
+  startup bypass these checks.
 - **Alerts** — evaluated on each refresh, with a 5 minute per-container cooldown.
 
 ---
@@ -141,7 +143,8 @@ From `GET /containers/json?all=1`:
 | Environment | values containing another service name, e.g. `postgres://…@db:5432` |
 | (future) traffic | eBPF / connection tracking |
 
-Networks are used for **grouping**, not edges, to avoid a complete graph.
+Containers are grouped by the `com.docker.compose.project` label (default
+`standalone`), not by network membership.
 
 ```mermaid
 flowchart LR
@@ -224,7 +227,7 @@ memory = usage − inactive_file (or cache)
 limit  = memory_stats.limit
 ```
 
-Results are cached server-side for 2 seconds and polled by the UI every
+Results are cached server-side for 10 seconds and polled by the UI every
 5 seconds when the metrics toggle is enabled.
 
 ---
@@ -344,7 +347,6 @@ flowchart TD
 - Dependency inference misses traffic-only relationships.
 - Snapshots are full graphs, not deltas.
 - No authentication inside the app (handled by Traefik).
-- No test suite yet (the Telegram payload test is the first step).
 
 Future:
 
@@ -353,4 +355,3 @@ Future:
 - [ ] Traffic-based edges (eBPF)
 - [ ] Snapshot retention policy UI
 - [ ] Prometheus / SLO overlays
-- [ ] Automated tests + CI

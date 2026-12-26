@@ -117,11 +117,14 @@ Host-side scripts in `/root/.hermes/scripts/` (copies in `observability/scripts/
 - `hermes_docker_oncall.py` — read-only on-call context for firing alerts.
   Hermes job `prince-docker-oncall` (`*/10 * * * *`, monitor mode).
   Prints `NO_ALERTS`, `COOLDOWN`, or alert details + container inspect/logs/stats
-  + host metrics for the LLM to summarise. Never changes anything.
+  + host metrics for the LLM to summarise. Read-only with respect to Docker and
+  Prometheus; it writes a cooldown state file at
+  `/root/.hermes/docker-oncall-state.json`.
 - `hermes_docker_autorestart.py` — guardrailed auto-heal.
   Hermes job `prince-docker-autorestart` (`*/2 * * * *`, no-agent).
-  Two-phase: announces a pending `start`/`restart` (~2 min), then acts only if
-  the alert is still firing and the container is still unhealthy.
+  Two-phase: announces a pending `start`/`restart` (~2 min), then acts if the
+  container is still unhealthy. The pending phase does not re-check that the
+  alert is still firing.
   Allowlist: `shorten-app-1`, `infra-map-app-1`, `market-report`.
   Limits: 30 min per-container cooldown, max 3 actions/hour, skips containers
   started within the last 3 minutes (deploys).
@@ -156,7 +159,7 @@ docker compose logs -f grafana
 
 curl -s http://100.79.85.72:19090/-/ready
 curl -s http://100.79.85.72:19090/api/v1/targets
-curl -s http://127.0.0.1:13001/api/health
+curl -s http://100.79.85.72:13001/api/health
 ```
 
 ## Notes

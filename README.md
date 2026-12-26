@@ -16,13 +16,13 @@ Docker API → graph builder → WebSocket → React Flow
 
 ## Features
 
-- **Auto-discovery** of containers and networks via the Docker API
+- **Auto-discovery** of containers via the Docker API
 - **Dependency inference** from `depends_on` labels and environment variables
 - **Live updates** over WebSocket when containers start, stop, or die
 - **Health-aware nodes** (healthy / unhealthy / starting / unknown)
 - **Grouped topology** per Compose project
 - **Draggable nodes** with positions preserved and a reset-layout button
-- **Container detail panel** with masked environment variables, ports, and live logs
+- **Container detail panel** with masked environment variables, ports, and recent logs
 - **CPU / memory overlay** from the Docker stats API
 - **Blast radius** — click a service to see what depends on it
 - **Search / filter** across services, images, groups, and status
@@ -63,26 +63,29 @@ A separate Prometheus + Grafana stack lives in [`observability/`](observability/
 - App metrics: `/metrics` on both apps (Prometheus scrapes them over the compose networks)
 - Telegram alerts via Alertmanager
 
-`/metrics` is deliberately excluded from the Traefik router, so it is only
-reachable inside Docker and never over the public hostname.
+`/metrics` is deliberately excluded from the Traefik router, so it is never
+available over the public hostname. The Compose file still publishes the app on
+`127.0.0.1:14000` for host-side smoke tests, so `/metrics` is reachable there too.
 
 To see alerting actually work, run the **Alert Drill** workflow with a target of
-`shorten` or `infra-map` — it stops the app, waits for the alert to fire, holds
-it long enough for Alertmanager to send the Telegram message, then brings it
-back and verifies the alert resolves.
+`shorten` or `infra-map` — it stops the app, waits for a firing alert, holds it
+long enough for Alertmanager to send the Telegram message, then restarts it,
+waits for firing alerts to clear, and checks that the app is healthy. It does
+not verify that the target's own alert fired or resolved.
 
 ## Tests
 
 ```bash
-npm test          # vitest: diff, graph inference, logs, store, alerts
-npm run build     # typecheck
+npm test          # vitest: diff, graph inference, logs, store, alerts, metrics cache
+npm run build     # compile TypeScript
 ```
 
-CI runs both on every push and pull request, then builds the Docker image and
-pushes it to GHCR as `ghcr.io/pmipheta/infra-map:sha-<commit>` (plus `latest`).
-On `main`, a deploy job runs on the VPS self-hosted runner, pulls that exact
-image tag, recreates the stack, smoke-tests it, and records a deployment marker.
-No build happens on the VPS.
+CI runs tests and builds for pushes to `main`, pull requests, and manual runs.
+Non-PR runs build and push the Docker image to GHCR as
+`ghcr.io/pmipheta/infra-map:sha-<commit>`; `main` also updates `latest`. On
+`main`, a deploy job runs on the VPS self-hosted runner, pulls that exact image
+tag, recreates the stack, smoke-tests it, and records a deployment marker. No
+build happens on the VPS.
 
 ## Run locally
 
@@ -173,7 +176,7 @@ docker compose -f docker-compose.prod.yml up -d
 
 ```bash
 curl -u prince:PASSWORD -X POST \
-  https://infra.example.com/api/alerts/test
+  https://infra.srv1971066.hstgr.cloud/api/alerts/test
 ```
 
 ### Generic webhook (Discord / Slack)
@@ -213,8 +216,5 @@ Both channels can be enabled at the same time.
 
 ## Roadmap
 
-- [ ] Snapshot history + diff view ("what changed since last deploy")
-- [ ] Time-travel slider
-- [ ] Container logs in the detail panel
 - [ ] Latency/error overlays from Prometheus
 - [ ] Multi-host support

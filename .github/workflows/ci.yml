@@ -19,7 +19,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: |
             package-lock.json
@@ -28,7 +28,7 @@ jobs:
       - name: Install backend dependencies
         run: npm ci
 
-      - name: Typecheck backend
+      - name: Build backend
         run: npm run build
 
       - name: Run tests
