@@ -136,8 +136,8 @@ Or trigger the **Rollback** workflow in Actions with the tag you want.
 
 Production uses two HTTPS routers on `infra.srv1971066.hstgr.cloud` with the `letsencrypt` resolver:
 
-- **`infra-public`** — no password: browser UI/assets, `/api/graph`, `/api/metrics`, `/api/snapshots`, `/api/deployments`, `/api/diff`, `/api/drift` and the `/ws` WebSocket for read-only topology views.
-- **`infra-admin`** — requires `infra-auth` Basic Auth: every write, `/api/containers/*` details and logs, `/api/admin/session` and `/metrics`.
+- **`infra-public`** — no password: browser UI/assets, `/api/graph`, `/api/metrics`, `/api/snapshots`, `/api/deployments`, `/api/diff`, `/api/drift`, the `/ws` WebSocket for read-only topology views, and the credential-check-only `/api/admin/session` capability probe.
+- **`infra-admin`** — requires `infra-auth` Basic Auth: every write, `/api/containers/*` details and logs and `/metrics`.
 
 The public UI starts in read-only mode. **Admin sign in** probes the protected session endpoint and keeps the Basic credential only in tab-scoped `sessionStorage`. Restricted controls remain hidden until sign-in succeeds.
 
@@ -162,7 +162,7 @@ Place that full `prince:$2y$...` line as `INFRA_BASIC_AUTH_HASH='...'` in `/home
 docker compose -f docker-compose.prod.yml up -d --force-recreate app
 ```
 
-The hash is loaded only when Compose renders the `infra-auth` middleware label. `.env` is ignored by Git and excluded from the deployment sync by the existing workflow.
+The hash is rendered into the `infra-auth` middleware label and passed to the app only for its credential-checking session probe. `.env` is ignored by Git and excluded from the deployment sync by the existing workflow.
 
 ## Alerts
 
@@ -205,7 +205,7 @@ Both channels can be enabled at the same time.
 
 ## API
 
-Public read-only routes: `GET /api/graph`, `/api/metrics`, `/api/snapshots`, `/api/snapshots/:id`, `/api/deployments`, `/api/diff`, `/api/drift` and `WS /ws`. Every POST, plus `/api/containers/*`, `/api/admin/session` and `/metrics`, requires admin credentials.
+Public read-only routes: `GET /api/graph`, `/api/metrics`, `/api/snapshots`, `/api/snapshots/:id`, `/api/deployments`, `/api/diff`, `/api/drift` and `WS /ws`. Every POST, plus `/api/containers/*` and `/metrics`, requires admin credentials. `GET /api/admin/session` is public and returns `{authenticated:boolean}` after verifying the supplied Basic header against the private hash.
 
 | Method | Path | Description |
 |---|---|---|
@@ -231,4 +231,4 @@ Public read-only routes: `GET /api/graph`, `/api/metrics`, `/api/snapshots`, `/a
 - Environment variables are masked in the detail panel (`PASSWORD`, `TOKEN`,
   `SECRET`, `KEY`, `AUTH`, and passwords inside URLs).
 - The dashboard is **public read-only**: anyone can inspect the topology and public metrics without credentials. Container details/logs and all mutations require Basic Auth at Traefik's admin router.
-- The admin htpasswd hash comes from the private `.env`, not from tracked Compose.
+- The admin htpasswd hash comes from the private `.env`, not from tracked Compose. The public `/api/admin/session` probe checks submitted credentials with bcrypt and returns only a boolean; a wrong password never triggers a native browser auth popup and no admin data or hash is returned.

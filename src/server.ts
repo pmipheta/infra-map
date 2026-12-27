@@ -24,6 +24,7 @@ import {
 } from "./store.js";
 import { setupWebSocket } from "./ws.js";
 import { metricsHandler, metricsMiddleware } from "./observability.js";
+import { verifyAdminAuthorization } from "./adminAuth.js";
 
 const SECRET_KEY = /(PASS|SECRET|TOKEN|KEY|CREDENTIAL|AUTH)/i;
 
@@ -59,10 +60,17 @@ app.use(metricsMiddleware);
 app.get("/metrics", metricsHandler);
 const docker = createDocker();
 
-// Reached only through Traefik's authenticated admin router in production.
-// Public callers receive 401 from the proxy; an authenticated probe returns 200.
-app.get("/api/admin/session", (_req, res) => {
-  res.json({ authenticated: true });
+// Public, non-prompting capability probe for the admin sign-in dialog.
+// It never exposes admin data or the hash; wrong/missing credentials return
+// 200 {authenticated:false} so the browser does not display its native basic
+// auth popup. Traefik still enforces Basic Auth on every real admin route.
+app.get("/api/admin/session", (req, res) => {
+  const authenticated = verifyAdminAuthorization(
+    req.headers.authorization,
+    process.env.INFRA_BASIC_AUTH_HASH ?? "",
+  );
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ authenticated });
 });
 
 app.get("/api/graph", async (_req, res) => {

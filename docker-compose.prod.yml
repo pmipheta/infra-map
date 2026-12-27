@@ -22,6 +22,7 @@ services:
       PORT: 4000
       NODE_ENV: production
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      INFRA_BASIC_AUTH_HASH: ${INFRA_BASIC_AUTH_HASH:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
     depends_on:
@@ -33,13 +34,13 @@ services:
     labels:
       - "traefik.enable=true"
       # Public encrypted read-only surface: browser UI/assets and safe read APIs + WebSocket.
-      - "traefik.http.routers.infra-public.rule=Host(`infra.srv1971066.hstgr.cloud`) && (Method(`GET`) || Method(`HEAD`) || Method(`OPTIONS`)) && (Path(`/`) || PathPrefix(`/assets/`) || Path(`/favicon.svg`) || Path(`/api/graph`) || Path(`/api/metrics`) || Path(`/api/deployments`) || PathPrefix(`/api/snapshots`) || Path(`/api/diff`) || Path(`/api/drift`) || Path(`/ws`))"
+      - "traefik.http.routers.infra-public.rule=Host(`infra.srv1971066.hstgr.cloud`) && (Method(`GET`) || Method(`HEAD`) || Method(`OPTIONS`)) && (Path(`/`) || PathPrefix(`/assets/`) || Path(`/favicon.svg`) || Path(`/api/graph`) || Path(`/api/metrics`) || Path(`/api/deployments`) || PathPrefix(`/api/snapshots`) || Path(`/api/diff`) || Path(`/api/drift`) || Path(`/api/admin/session`) || Path(`/ws`))"
       - "traefik.http.routers.infra-public.entrypoints=websecure"
       - "traefik.http.routers.infra-public.tls=true"
       - "traefik.http.routers.infra-public.tls.certresolver=letsencrypt"
       - "traefik.http.routers.infra-public.service=infra"
       # Admin-only: writes, container details/logs, session probe and /metrics.
-      - "traefik.http.routers.infra-admin.rule=Host(`infra.srv1971066.hstgr.cloud`) && (Method(`POST`) || Method(`PUT`) || Method(`PATCH`) || Method(`DELETE`) || PathPrefix(`/api/containers`) || Path(`/api/admin/session`) || Path(`/metrics`))"
+      - "traefik.http.routers.infra-admin.rule=Host(`infra.srv1971066.hstgr.cloud`) && (Method(`POST`) || Method(`PUT`) || Method(`PATCH`) || Method(`DELETE`) || PathPrefix(`/api/containers`) || Path(`/metrics`))"
       - "traefik.http.routers.infra-admin.entrypoints=websecure"
       - "traefik.http.routers.infra-admin.tls=true"
       - "traefik.http.routers.infra-admin.tls.certresolver=letsencrypt"
