@@ -8,6 +8,7 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
+import { adminFetch } from "./auth";
 import type {
   Deployment,
   GraphDiff,
@@ -19,10 +20,16 @@ export function SnapshotPanel({
   onClose,
   onDiffChange,
   onView,
+  isAdmin,
+  token,
+  onAuthExpired,
 }: {
   onClose: () => void;
   onDiffChange: (diff: GraphDiff | null) => void;
   onView: (snapshot: ViewingSnapshot | null) => void;
+  isAdmin: boolean;
+  token: string;
+  onAuthExpired: () => void;
 }) {
   const [snapshots, setSnapshots] = useState<SnapshotMeta[]>([]);
   const [deployments, setDeployments] = useState<Deployment[]>([]);
@@ -52,9 +59,13 @@ export function SnapshotPanel({
   }, []);
 
   const capture = async () => {
+    if (!isAdmin) return;
     setBusy(true);
+    setError(null);
     try {
-      await fetch("/api/snapshots", { method: "POST" });
+      const res = await adminFetch(token, "/api/snapshots", { method: "POST" });
+      if (res.status === 401) { onAuthExpired(); throw new Error("Admin session expired. Sign in again."); }
+      if (!res.ok) throw new Error(await res.text());
       await load();
     } catch (err) {
       setError(String(err));
@@ -64,13 +75,17 @@ export function SnapshotPanel({
   };
 
   const pinBaseline = async () => {
+    if (!isAdmin) return;
     setBusy(true);
+    setError(null);
     try {
-      await fetch("/api/baseline", {
+      const res = await adminFetch(token, "/api/baseline", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: "{}",
       });
+      if (res.status === 401) { onAuthExpired(); throw new Error("Admin session expired. Sign in again."); }
+      if (!res.ok) throw new Error(await res.text());
       await load();
     } catch (err) {
       setError(String(err));
@@ -133,27 +148,37 @@ export function SnapshotPanel({
           <span>history</span>
         </div>
         <div className="history-actions">
-          <button
-            className="icon-button"
-            onClick={pinBaseline}
-            disabled={busy}
-            title="Pin current as baseline"
-          >
-            <Pin size={15} />
-          </button>
-          <button
-            className="icon-button"
-            onClick={capture}
-            disabled={busy}
-            title="Capture snapshot now"
-          >
-            {busy ? <RefreshCw size={15} className="spin" /> : <Camera size={15} />}
-          </button>
+          {isAdmin && (
+            <>
+              <button
+                className="icon-button"
+                onClick={pinBaseline}
+                disabled={busy}
+                title="Pin current as baseline"
+                aria-label="Pin current as baseline"
+              >
+                <Pin size={15} aria-hidden="true" />
+              </button>
+              <button
+                className="icon-button"
+                onClick={capture}
+                disabled={busy}
+                title="Capture snapshot now"
+                aria-label="Capture snapshot now"
+              >
+                {busy ? <RefreshCw size={15} className="spin" aria-hidden="true" /> : <Camera size={15} aria-hidden="true" />}
+              </button>
+            </>
+          )}
           <button className="icon-button" onClick={onClose} title="Close">
             <X size={15} />
           </button>
         </div>
       </div>
+
+      <p className={`history-access ${isAdmin ? "admin" : "readonly"}`}>
+        {isAdmin ? "Admin mode: snapshot capture and baseline pinning are enabled." : "Read-only history. Admin sign in is required to capture snapshots or pin a baseline."}
+      </p>
 
       {snapshots.length > 1 && (
         <div className="time-slider">

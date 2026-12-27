@@ -59,6 +59,12 @@ app.use(metricsMiddleware);
 app.get("/metrics", metricsHandler);
 const docker = createDocker();
 
+// Reached only through Traefik's authenticated admin router in production.
+// Public callers receive 401 from the proxy; an authenticated probe returns 200.
+app.get("/api/admin/session", (_req, res) => {
+  res.json({ authenticated: true });
+});
+
 app.get("/api/graph", async (_req, res) => {
   try {
     const graph = await buildGraph(docker);

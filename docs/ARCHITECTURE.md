@@ -52,7 +52,8 @@ The app is split into two runtimes:
 
 ```mermaid
 flowchart LR
-  U[Browser] -->|HTTPS + Basic Auth| T[Traefik<br/>host network]
+  U[Browser] -->|HTTPS: public safe reads| T[Traefik<br/>host network]
+  U[Browser] -->|HTTPS + Basic Auth: admin/logs/writes| T
   T -->|web network| A[infra-map app<br/>Express + WS]
   A -->|tcp://socket-proxy:2375| P[docker-socket-proxy]
   P -->|/var/run/docker.sock read-only| D[Docker daemon]
@@ -294,7 +295,7 @@ flowchart TD
 
 | Layer | Control |
 |---|---|
-| Edge | Traefik + Let's Encrypt + Basic Auth |
+| Edge | Traefik + Let's Encrypt. Public GET/WS allowlist is read-only; Basic Auth protects writes, container details/logs, session probe and `/metrics`. No auth runs inside the app. |
 | Docker access | `tecnativa/docker-socket-proxy`, read-only endpoints only |
 | App | non-root `node` user, entrypoint fixes `/app/data` ownership |
 | Secrets | env values masked (`PASS`, `SECRET`, `TOKEN`, `KEY`, `AUTH`, URL passwords) |
@@ -307,6 +308,8 @@ flowchart TD
 ---
 
 ## 13. API
+
+The public router allows read-only GET/WS paths only. Admin-gated routes require Basic Auth; a successful `/api/admin/session` probe enables restricted controls in the UI.
 
 | Method | Path | Purpose |
 |---|---|---|
