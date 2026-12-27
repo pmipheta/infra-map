@@ -8,6 +8,8 @@ Live infrastructure topology visualizer — discovers Docker containers, infers 
 
 **Container image:** `ghcr.io/pmipheta/infra-map` (tag `sha-<commit>` / `latest`)
 
+**Live dashboard:** <https://infra.srv1971066.hstgr.cloud/> — protected by Basic Auth; credentials are managed privately.
+
 📐 **[Architecture guide with diagrams →](docs/ARCHITECTURE.md)**
 
 ```
