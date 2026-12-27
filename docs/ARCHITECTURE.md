@@ -341,17 +341,9 @@ flowchart TD
 
 ---
 
-## 15. Limitations / roadmap
+## 15. Limitations
 
-- Single Docker host (multi-host agent is a future step).
+- Single Docker host.
 - Dependency inference misses traffic-only relationships.
 - Snapshots are full graphs, not deltas.
 - No authentication inside the app (handled by Traefik).
-
-Future:
-
-- [ ] Multi-host agents over mTLS
-- [ ] Kubernetes provider
-- [ ] Traffic-based edges (eBPF)
-- [ ] Snapshot retention policy UI
-- [ ] Prometheus / SLO overlays
