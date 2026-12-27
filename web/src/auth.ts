@@ -22,7 +22,9 @@ export async function checkAdminToken(token: string): Promise<boolean> {
       headers: { Authorization: "Basic " + token },
       cache: "no-store",
     });
-    return response.ok;
+    if (!response.ok) return false;
+    const result = (await response.json()) as { authenticated?: boolean };
+    return result.authenticated === true;
   } catch { return false; }
 }
 

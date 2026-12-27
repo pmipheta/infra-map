@@ -295,7 +295,7 @@ flowchart TD
 
 | Layer | Control |
 |---|---|
-| Edge | Traefik + Let's Encrypt. Public GET/WS allowlist is read-only; Basic Auth protects writes, container details/logs, session probe and `/metrics`. No auth runs inside the app. |
+| Edge | Traefik + Let's Encrypt. Public GET/WS allowlist is read-only; Basic Auth protects writes, container details/logs and `/metrics`. The app only bcrypt-verifies credentials for the public boolean `/api/admin/session` probe; Traefik enforces all protected routes. |
 | Docker access | `tecnativa/docker-socket-proxy`, read-only endpoints only |
 | App | non-root `node` user, entrypoint fixes `/app/data` ownership |
 | Secrets | env values masked (`PASS`, `SECRET`, `TOKEN`, `KEY`, `AUTH`, URL passwords) |
@@ -309,7 +309,7 @@ flowchart TD
 
 ## 13. API
 
-The public router allows read-only GET/WS paths only. Admin-gated routes require Basic Auth; a successful `/api/admin/session` probe enables restricted controls in the UI.
+The public router allows read-only GET/WS paths plus `/api/admin/session`, which bcrypt-verifies supplied credentials and returns only `{authenticated:boolean}` (so wrong passwords do not trigger the browser's native auth dialog). Admin-gated routes require Basic Auth; a successful probe enables restricted controls in the UI.
 
 | Method | Path | Purpose |
 |---|---|---|
