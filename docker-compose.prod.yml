@@ -37,7 +37,7 @@ services:
       - "traefik.http.routers.infra.tls.certresolver=letsencrypt"
       - "traefik.http.services.infra.loadbalancer.server.port=4000"
       - "traefik.http.routers.infra.middlewares=infra-auth@docker"
-      - "traefik.http.middlewares.infra-auth.basicauth.users=prince:$$2y$$05$$tLgdl99Ht4SLanJxCJzMl.YnowcQ.kw6pONaK7YtNCIHloi5ECC9K"
+      - "traefik.http.middlewares.infra-auth.basicauth.users=${INFRA_BASIC_AUTH_HASH}"
     networks:
       - internal
       - web
