@@ -32,6 +32,8 @@ import { useGraph } from "./useGraph";
 import { useMetrics } from "./useMetrics";
 import { DetailPanel } from "./DetailPanel";
 import { SnapshotPanel } from "./SnapshotPanel";
+import { AdminAccess } from "./AdminAccess";
+import { checkAdminToken, storedAdminToken, storeAdminToken } from "./auth";
 import { ContainerNode } from "./nodes/ContainerNode";
 import { GroupNode } from "./nodes/GroupNode";
 import type {
@@ -226,11 +228,15 @@ export default function App() {
     { node: GraphNode; position: Position }[]
   >([]);
   const [theme, setTheme] = useState<"dark" | "light">(() =>
-    localStorage.getItem("infra-map-theme") === "light" ? "light" : "dark",
+    localStorage.getItem("infra-map-theme-v2") === "dark" ? "dark" : "light",
   );
+  const [adminToken, setAdminToken] = useState<string>(() => storedAdminToken());
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [accessDialogOpen, setAccessDialogOpen] = useState(false);
 
   const metrics = useMetrics(metricsOn);
   const displayGraph = viewing?.graph ?? graph;
+  const selectedNode = displayGraph?.nodes.find((node) => node.id === selected);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const manualPositions = useRef<Map<string, Position>>(new Map());
@@ -242,8 +248,37 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem("infra-map-theme", theme);
+    localStorage.setItem("infra-map-theme-v2", theme);
   }, [theme]);
+
+  useEffect(() => {
+    let alive = true;
+    if (!adminToken) {
+      setIsAdmin(false);
+      return;
+    }
+    void checkAdminToken(adminToken).then((valid) => {
+      if (!alive) return;
+      setIsAdmin(valid);
+      if (!valid) {
+        storeAdminToken("");
+        setAdminToken("");
+      }
+    });
+    return () => { alive = false; };
+  }, [adminToken]);
+
+  const acceptAdmin = (token: string) => {
+    storeAdminToken(token);
+    setAdminToken(token);
+    setIsAdmin(true);
+  };
+  const signOutAdmin = () => {
+    storeAdminToken("");
+    setAdminToken("");
+    setIsAdmin(false);
+    setAccessDialogOpen(false);
+  };
 
   const scopedGraph = useMemo(() => {
     if (!displayGraph) return null;
@@ -561,6 +596,8 @@ export default function App() {
             className={`icon-button${metricsOn ? " active" : ""}`}
             onClick={() => setMetricsOn((on) => !on)}
             title="Toggle metrics"
+            aria-label="Toggle metrics overlay"
+            aria-pressed={metricsOn}
           >
             <Activity size={16} />
           </button>
@@ -569,6 +606,8 @@ export default function App() {
             className={`icon-button${historyOpen ? " active" : ""}`}
             onClick={() => setHistoryOpen((open) => !open)}
             title="Snapshot history"
+            aria-label="Toggle snapshot history"
+            aria-pressed={historyOpen}
           >
             <History size={16} />
           </button>
@@ -577,6 +616,7 @@ export default function App() {
             className="icon-button"
             onClick={resetLayout}
             title="Reset layout"
+            aria-label="Reset graph layout"
           >
             <RotateCcw size={16} />
           </button>
@@ -587,11 +627,20 @@ export default function App() {
               setTheme((current) => (current === "dark" ? "light" : "dark"))
             }
             title="Toggle theme"
+            aria-label="Toggle color theme"
           >
             {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
           </button>
         </div>
       </header>
+
+      <AdminAccess
+        isAdmin={isAdmin}
+        onAuthenticated={acceptAdmin}
+        onSignOut={signOutAdmin}
+        dialogOpen={accessDialogOpen}
+        setDialogOpen={setAccessDialogOpen}
+      />
 
       <main className="canvas-wrap">
         {viewing && (
@@ -710,21 +759,29 @@ export default function App() {
             }}
             onDiffChange={setDiff}
             onView={setViewing}
+            isAdmin={isAdmin}
+            token={adminToken}
+            onAuthExpired={signOutAdmin}
+          />
+        )}
+
+        {selected && (
+          <DetailPanel
+            id={selected}
+            node={selectedNode}
+            onClose={() => setSelected(null)}
+            isAdmin={isAdmin}
+            token={adminToken}
+            onAuthExpired={signOutAdmin}
+            onNeedAdmin={() => setAccessDialogOpen(true)}
+            blast={
+              blast
+                ? { count: blast.affected.size, labels: blast.labels }
+                : undefined
+            }
           />
         )}
       </main>
-
-      {selected && (
-        <DetailPanel
-          id={selected}
-          onClose={() => setSelected(null)}
-          blast={
-            blast
-              ? { count: blast.affected.size, labels: blast.labels }
-              : undefined
-          }
-        />
-      )}
     </div>
   );
 }

@@ -8,7 +8,7 @@ Live infrastructure topology visualizer — discovers Docker containers, infers 
 
 **Container image:** `ghcr.io/pmipheta/infra-map` (tag `sha-<commit>` / `latest`)
 
-**Live dashboard:** <https://infra.srv1971066.hstgr.cloud/> — protected by Basic Auth; credentials are managed privately.
+**Live dashboard:** <https://infra.srv1971066.hstgr.cloud/> — **public read-only** for topology, health, metrics, history and diffs. No password is needed to view. Click **Admin sign in** for restricted container details, logs and changes; admin credentials are managed privately.
 
 📐 **[Architecture guide with diagrams →](docs/ARCHITECTURE.md)**
 
@@ -35,7 +35,7 @@ Docker API → graph builder → WebSocket → React Flow
 - **Drift detection** against a pinned baseline snapshot
 - **Alert webhook** when a container becomes unhealthy
 - **Read-only Docker access** through `docker-socket-proxy`
-- **Basic Auth** via Traefik in production
+- **Public read-only view** with Basic-Auth-protected admin actions
 
 ## Architecture
 
@@ -134,12 +134,12 @@ docker compose -f docker-compose.prod.yml up -d --no-build
 
 Or trigger the **Rollback** workflow in Actions with the tag you want.
 
-Production uses Traefik labels for routing and TLS:
+Production uses two HTTPS routers on `infra.srv1971066.hstgr.cloud` with the `letsencrypt` resolver:
 
-- Host: `infra.srv1971066.hstgr.cloud`
-- Entrypoint: `websecure`
-- Cert resolver: `letsencrypt`
-- Middleware: `infra-auth` (Basic Auth)
+- **`infra-public`** — no password: browser UI/assets, `/api/graph`, `/api/metrics`, `/api/snapshots`, `/api/deployments`, `/api/diff`, `/api/drift` and the `/ws` WebSocket for read-only topology views.
+- **`infra-admin`** — requires `infra-auth` Basic Auth: every write, `/api/containers/*` details and logs, `/api/admin/session` and `/metrics`.
+
+The public UI starts in read-only mode. **Admin sign in** probes the protected session endpoint and keeps the Basic credential only in tab-scoped `sessionStorage`. Restricted controls remain hidden until sign-in succeeds.
 
 The htpasswd hash is **not stored in Git**. The tracked Compose file reads it from the ignored, owner-only `.env`:
 
@@ -205,6 +205,8 @@ Both channels can be enabled at the same time.
 
 ## API
 
+Public read-only routes: `GET /api/graph`, `/api/metrics`, `/api/snapshots`, `/api/snapshots/:id`, `/api/deployments`, `/api/diff`, `/api/drift` and `WS /ws`. Every POST, plus `/api/containers/*`, `/api/admin/session` and `/metrics`, requires admin credentials.
+
 | Method | Path | Description |
 |---|---|---|
 | GET | `/api/graph` | Current topology |
@@ -228,4 +230,5 @@ Both channels can be enabled at the same time.
   that only exposes read-only endpoints.
 - Environment variables are masked in the detail panel (`PASSWORD`, `TOKEN`,
   `SECRET`, `KEY`, `AUTH`, and passwords inside URLs).
-- The production dashboard is protected by Basic Auth at the proxy layer; its htpasswd hash comes from the private `.env`, not from tracked Compose.
+- The dashboard is **public read-only**: anyone can inspect the topology and public metrics without credentials. Container details/logs and all mutations require Basic Auth at Traefik's admin router.
+- The admin htpasswd hash comes from the private `.env`, not from tracked Compose.
