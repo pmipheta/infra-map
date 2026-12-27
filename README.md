@@ -139,14 +139,28 @@ Production uses Traefik labels for routing and TLS:
 - Cert resolver: `letsencrypt`
 - Middleware: `infra-auth` (Basic Auth)
 
-Change the password:
+The htpasswd hash is **not stored in Git**. The tracked Compose file reads it from the ignored, owner-only `.env`:
 
-```bash
-docker run --rm httpd:2.4-alpine htpasswd -nbB prince 'NEW_PASSWORD'
+```env
+INFRA_BASIC_AUTH_HASH='prince:$2y$12$...'
 ```
 
-Then update `traefik.http.middlewares.infra-auth.basicauth.users` in
-`docker-compose.prod.yml` (escape `$` as `$$` for Compose).
+Change the password interactively so the plaintext does not enter shell history:
+
+```bash
+read -rsp 'New infra-map admin password: ' INFRA_PASSWORD; echo
+INFRA_HASH=$(printf '%s\n' "$INFRA_PASSWORD" | docker run --rm -i httpd:2.4-alpine htpasswd -niB -C 12 prince)
+unset INFRA_PASSWORD
+printf '%s\n' "$INFRA_HASH"
+```
+
+Place that full `prince:$2y$...` line as `INFRA_BASIC_AUTH_HASH='...'` in `/home/deployer/infra-map/.env` (mode 600; keep the single quotes so Compose preserves the dollar signs). Then recreate the app:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --force-recreate app
+```
+
+The hash is loaded only when Compose renders the `infra-auth` middleware label. `.env` is ignored by Git and excluded from the deployment sync by the existing workflow.
 
 ## Alerts
 
@@ -212,7 +226,7 @@ Both channels can be enabled at the same time.
   that only exposes read-only endpoints.
 - Environment variables are masked in the detail panel (`PASSWORD`, `TOKEN`,
   `SECRET`, `KEY`, `AUTH`, and passwords inside URLs).
-- The production dashboard is protected by Basic Auth at the proxy layer.
+- The production dashboard is protected by Basic Auth at the proxy layer; its htpasswd hash comes from the private `.env`, not from tracked Compose.
 
 ## Roadmap
 
