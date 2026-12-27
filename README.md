@@ -229,8 +229,3 @@ Both channels can be enabled at the same time.
 - Environment variables are masked in the detail panel (`PASSWORD`, `TOKEN`,
   `SECRET`, `KEY`, `AUTH`, and passwords inside URLs).
 - The production dashboard is protected by Basic Auth at the proxy layer; its htpasswd hash comes from the private `.env`, not from tracked Compose.
-
-## Roadmap
-
-- [ ] Latency/error overlays from Prometheus
-- [ ] Multi-host support
